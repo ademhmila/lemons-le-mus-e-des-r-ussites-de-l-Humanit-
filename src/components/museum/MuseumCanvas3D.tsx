@@ -1,0 +1,151 @@
+'use client';
+
+import React, { useEffect, useRef, useState } from 'react';
+import type { Locale } from '@/i18n/config';
+import { MuseumEngine } from '@/engine/MuseumEngine';
+import type { InteractableTarget } from '@/engine/types';
+import { useMuseum } from '@/store/MuseumContext';
+import type { HallId } from '@/data/types';
+import { M3Button } from '@/components/m3/M3Button';
+
+interface MuseumCanvas3DProps {
+  locale: Locale;
+  onEngineReady: (engine: MuseumEngine | null) => void;
+  onZoneChange: (zone: HallId | 'rotunda') => void;
+  onNearestTargetChange: (target: InteractableTarget | null) => void;
+  onActivateTarget: (target: InteractableTarget) => void;
+  onPlayerMove?: (x: number, z: number) => void;
+}
+
+export function MuseumCanvas3D({
+  locale,
+  onEngineReady,
+  onZoneChange,
+  onNearestTargetChange,
+  onActivateTarget,
+  onPlayerMove,
+}: MuseumCanvas3DProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const engineRef = useRef<MuseumEngine | null>(null);
+  const [webglError, setWebglError] = useState<string | null>(null);
+
+  const {
+    theme,
+    quality,
+    motionPaused,
+    restoredIds,
+    ephemeralExhibits,
+    setViewMode,
+  } = useMuseum();
+
+  // Keep latest callbacks in refs so Three.js engine never re-mounts on UI state changes
+  const cbRef = useRef({
+    onZoneChange,
+    onNearestTargetChange,
+    onActivateTarget,
+    onPlayerMove,
+  });
+  cbRef.current = {
+    onZoneChange,
+    onNearestTargetChange,
+    onActivateTarget,
+    onPlayerMove,
+  };
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    container.innerHTML = '';
+    setWebglError(null);
+
+    let engine: MuseumEngine | null = null;
+    try {
+      engine = new MuseumEngine(container, {
+        locale,
+        theme,
+        quality,
+        motionPaused,
+        restoredIds,
+        ephemeralExhibits,
+        callbacks: {
+          onZoneChange: (z) => cbRef.current.onZoneChange(z),
+          onNearestTargetChange: (t) => cbRef.current.onNearestTargetChange(t),
+          onActivateTarget: (t) => cbRef.current.onActivateTarget(t),
+          onPlayerMove: (x, z) => cbRef.current.onPlayerMove?.(x, z),
+        },
+      });
+      engineRef.current = engine;
+      onEngineReady(engine);
+    } catch (err) {
+      setWebglError(err instanceof Error ? err.message : 'WebGL unavailable');
+      onEngineReady(null);
+    }
+
+    return () => {
+      onEngineReady(null);
+      engine?.dispose();
+      engineRef.current = null;
+    };
+    // Mount once per 3D view session
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    engineRef.current?.updateLocaleAndTheme(locale, theme);
+  }, [locale, theme]);
+
+  useEffect(() => {
+    engineRef.current?.setMotionPaused(motionPaused);
+  }, [motionPaused]);
+
+  useEffect(() => {
+    engineRef.current?.applyQuality(quality);
+  }, [quality]);
+
+  useEffect(() => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    for (const id of restoredIds) {
+      eng.triggerMemoryRestoreFX(id);
+    }
+  }, [restoredIds]);
+
+  if (webglError) {
+    const fallbackText =
+      locale === 'ar'
+        ? {
+            title: 'تعذّر تشغيل العرض ثلاثي الأبعاد WebGL على هذا الجهاز',
+            btn: 'التبديل إلى المعرض الثنائي المتاح 2D',
+          }
+        : locale === 'en'
+          ? {
+              title: 'WebGL 3D rendering is unavailable on this device',
+              btn: 'Switch to Accessible 2D Gallery',
+            }
+          : {
+              title: 'Le rendu 3D WebGL n’est pas disponible sur cet appareil',
+              btn: 'Passer en Galerie 2D accessible',
+            };
+
+    return (
+      <div className="w-full h-full flex items-center justify-center p-6">
+        <div className="m3-surface-card p-6 max-w-md text-center flex flex-col items-center gap-4">
+          <p className="m3-title-medium m-0">{fallbackText.title}</p>
+          <p className="m3-body-medium opacity-75 m-0">{webglError}</p>
+          <M3Button variant="filled" icon="grid" onClick={() => setViewMode('2d')}>
+            {fallbackText.btn}
+          </M3Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative w-full h-full min-h-[420px] select-none"
+      aria-label="3D Interactive Museum Canvas"
+    />
+  );
+}

@@ -1,0 +1,52 @@
+import type { LocalizedText } from '@/defis/types';
+
+export type HallId = 'climate' | 'health' | 'tech' | 'insolite';
+
+export type SculptureType =
+  | 'turbine'
+  | 'enzyme'
+  | 'fusion'
+  | 'dna'
+  | 'mrna'
+  | 'neural'
+  | 'frugal-ai'
+  | 'lunar-base'
+  | 'telescope'
+  | 'bulb'
+  | 'sign-wave'
+  | 'n2i-moon'
+  | 'hologram';
+
+export interface HallDefinition {
+  id: HallId;
+  color: string;
+  direction: 'north' | 'east' | 'south' | 'west';
+  spawnPosition: [number, number];
+  spawnYaw: number;
+  tourLookAt: [number, number, number];
+  title: LocalizedText;
+  subtitle: LocalizedText;
+}
+
+export interface RestorationPrompt {
+  question: LocalizedText;
+  choices: [LocalizedText, LocalizedText, LocalizedText];
+  correctIndex: 0 | 1 | 2;
+  restoredInsight: LocalizedText;
+}
+
+export interface ExhibitItem {
+  id: string;
+  year: number;
+  era: 'archive' | 'future' | 'ephemeral';
+  hallId: HallId;
+  sculptureType: SculptureType;
+  position: [number, number, number];
+  accentColor: string;
+  author?: string;
+  title: LocalizedText;
+  tagline: LocalizedText;
+  story: LocalizedText;
+  impact: LocalizedText;
+  restoration?: RestorationPrompt;
+}
