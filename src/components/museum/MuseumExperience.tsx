@@ -12,8 +12,11 @@ import type { InteractableTarget } from '@/engine/types';
 import { createInitialLifeSimState, type LifeSimState } from '@/engine/AgenticLifeSimulator';
 import { soundEngine } from '@/engine/SoundEngine';
 import { useMuseum } from '@/store/MuseumContext';
+import { useSquad } from '@/multiplayer/SquadContext';
 import { M3Button } from '@/components/m3/M3Button';
 import { LocaleSwitcher } from '@/components/common/LocaleSwitcher';
+import { SquadHUDButton, SquadTacticalOverlay, formatPingMessage } from '@/components/multiplayer/SquadHUD';
+import { SquadHubDialog } from '@/components/multiplayer/SquadHubDialog';
 import { IntroTimeJump } from './IntroTimeJump';
 import { MuseumCanvas3D } from './MuseumCanvas3D';
 import { TouchControlsHUD } from './TouchControlsHUD';
@@ -52,12 +55,25 @@ export function MuseumExperience({
     announce,
   } = useMuseum();
 
+  const {
+    localPlayer,
+    peers,
+    activePing,
+    lastRemoteEmote,
+    updateLocalPose,
+    sendEmote,
+    broadcastMemoryRestored,
+    broadcastEphemeralCreated,
+  } = useSquad();
+
   const engineRef = useRef<MuseumEngine | null>(null);
+  const spawnedEphemeralIdsRef = useRef<Set<string>>(new Set(ephemeralExhibits.map((e) => e.id)));
   const [showIntro, setShowIntro] = useState(false);
   const [nearestTarget, setNearestTarget] = useState<InteractableTarget | null>(null);
   const [selectedExhibit, setSelectedExhibit] = useState<ExhibitItem | null>(null);
   const [ephemeralOpen, setEphemeralOpen] = useState(false);
   const [minimapOpen, setMinimapOpen] = useState(false);
+  const [squadOpen, setSquadOpen] = useState(false);
   const [oracleOpen, setOracleOpen] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -207,11 +223,37 @@ export function MuseumExperience({
       : getHallById(activeHallId)?.color ?? 'var(--md-sys-color-primary)';
 
   const handleSpawnCustomExhibit = (item: ExhibitItem) => {
+    spawnedEphemeralIdsRef.current.add(item.id);
     addEphemeralExhibit(item);
     engineRef.current?.spawnEphemeralExhibit(item, locale, theme);
+    broadcastEphemeralCreated(item);
     soundEngine.playRestoreChord();
     showToast(dict.ephemeral.createdToast);
   };
+
+  // Render remote ephemeral exhibits spawned by squad teammates in 3D
+  useEffect(() => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    for (const item of ephemeralExhibits) {
+      if (!spawnedEphemeralIdsRef.current.has(item.id)) {
+        spawnedEphemeralIdsRef.current.add(item.id);
+        eng.spawnEphemeralExhibit(item, locale, theme);
+      }
+    }
+  }, [ephemeralExhibits, locale, theme]);
+
+  // Spawn 3D Tactical Beacon on incoming ping & wave on remote emote
+  useEffect(() => {
+    if (!activePing) return;
+    const msg = `${activePing.senderName}: ${formatPingMessage(activePing, locale, dict)}`;
+    engineRef.current?.spawnTacticalPing3D(activePing.x, activePing.z, msg, activePing.senderColor);
+  }, [activePing, locale, dict]);
+
+  useEffect(() => {
+    if (!lastRemoteEmote) return;
+    engineRef.current?.triggerRemoteEmote(lastRemoteEmote.playerId);
+  }, [lastRemoteEmote]);
 
   return (
     <div className="relative w-full min-h-[calc(100dvh-74px)] sm:min-h-dvh overflow-hidden">
@@ -275,6 +317,8 @@ export function MuseumExperience({
             >
               <span className="hidden xl:inline">{dict.hud.passport}</span>
             </M3Button>
+
+            <SquadHUDButton dict={dict} onOpenHub={() => setSquadOpen(true)} />
 
             <M3Button
               variant="elevated"
@@ -405,6 +449,8 @@ export function MuseumExperience({
         <div className="w-full h-[calc(100dvh-74px)] sm:h-dvh">
           <MuseumCanvas3D
             locale={locale}
+            localSuitColor={localPlayer.color}
+            remotePlayers={peers}
             onEngineReady={(eng) => {
               engineRef.current = eng;
               if (eng) {
@@ -420,7 +466,20 @@ export function MuseumExperience({
             onZoneChange={handleZoneChange}
             onNearestTargetChange={setNearestTarget}
             onActivateTarget={handleActivateTarget}
-            onPlayerMove={(x, z) => setPlayerPos({ x, z })}
+            onPlayerMove={(x, z, yaw, y = 0, sprint = false, seated = false) => {
+              setPlayerPos({ x, z });
+              updateLocalPose({
+                x,
+                y,
+                z,
+                yaw,
+                sprint,
+                airborne: y > 0.05,
+                seated,
+                zone: activeHallId,
+                viewMode: '3d',
+              });
+            }}
           />
 
           <TouchControlsHUD
@@ -430,7 +489,10 @@ export function MuseumExperience({
             onMoveVector={(x, z) => engineRef.current?.setTouchMove(x, z)}
             onSprintChange={(s) => engineRef.current?.setTouchSprint(s)}
             onInteract={() => engineRef.current?.triggerInteract()}
-            onJumpWave={() => engineRef.current?.triggerJumpWave()}
+            onJumpWave={() => {
+              engineRef.current?.triggerJumpWave();
+              sendEmote('wave');
+            }}
             onToggleTour={handleToggleTour}
             onResetCamera={() => engineRef.current?.resetCamera()}
           />
@@ -519,6 +581,7 @@ export function MuseumExperience({
             ? restoredIds.length
             : restoredIds.length + 1;
           engineRef.current?.triggerMemoryRestoreFX(id, nextCount);
+          broadcastMemoryRestored(id);
           if (nextCount >= FUTURE_EXHIBITS.length) {
             engineRef.current?.triggerAnniversaryBurst();
             showToast(dict.hud.auroraUnlocked);
@@ -591,12 +654,48 @@ export function MuseumExperience({
         locale={locale}
         dict={dict}
         playerPos={playerPos}
+        peers={peers}
+        activePing={activePing}
         onClose={() => setMinimapOpen(false)}
         onTeleport={(x, z, yaw) => {
           setViewMode('3d');
           engineRef.current?.teleportTo(x, z, yaw);
         }}
         onOpenPortal={(slug) => router.push(`/${locale}/defis/${slug}`)}
+      />
+
+      {/* Co-Op Squad Tactical Comms Overlay & Hub Dialog */}
+      <SquadTacticalOverlay
+        locale={locale}
+        dict={dict}
+        onWaveLocal={() => engineRef.current?.triggerJumpWave()}
+        onTeleportToPing={(ping) => {
+          if (ping.kind === 'join_defi' && ping.portalSlug) {
+            router.push(`/${locale}/defis/${ping.portalSlug}`);
+            return;
+          }
+          setViewMode('3d');
+          window.setTimeout(() => {
+            engineRef.current?.teleportTo(ping.x, ping.z, Math.PI);
+          }, 90);
+        }}
+      />
+
+      <SquadHubDialog
+        open={squadOpen}
+        locale={locale}
+        dict={dict}
+        onClose={() => setSquadOpen(false)}
+        onWarpToPeer={(peer) => {
+          if (peer.activeDefi) {
+            router.push(`/${locale}/defis/${peer.activeDefi}`);
+            return;
+          }
+          setViewMode('3d');
+          window.setTimeout(() => {
+            engineRef.current?.teleportTo(peer.x, peer.z, peer.yaw);
+          }, 90);
+        }}
       />
     </div>
   );

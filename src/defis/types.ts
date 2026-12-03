@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import type { Locale } from '@/i18n/config';
 import type { M3IconName } from '@/components/m3/M3Icon';
+import type { SquadDefiBridge } from '@/multiplayer/types';
 
 export interface LocalizedText {
   fr: string;
@@ -14,6 +15,8 @@ export interface DefiPluginProps {
   theme: 'light' | 'dark';
   reducedMotion: boolean;
   onReturnToMuseum: () => void;
+  /** Optional live Co-Op Squad bridge for multiplayer-ready challenges */
+  multiplayer?: SquadDefiBridge;
 }
 
 export interface DefiPluginManifest {

@@ -5,6 +5,7 @@ import { HALLS } from '@/data/halls';
 import { DEFI_PLUGINS } from '@/defis/registry.generated';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
+import type { SquadPlayerState, TacticalPing } from '@/multiplayer/types';
 import { M3Dialog } from '@/components/m3/M3Dialog';
 import { M3Button } from '@/components/m3/M3Button';
 
@@ -13,6 +14,8 @@ export function MiniMapDialog({
   locale,
   dict,
   playerPos,
+  peers = [],
+  activePing = null,
   onClose,
   onTeleport,
   onOpenPortal,
@@ -21,6 +24,8 @@ export function MiniMapDialog({
   locale: Locale;
   dict: Dictionary;
   playerPos: { x: number; z: number };
+  peers?: SquadPlayerState[];
+  activePing?: TacticalPing | null;
   onClose: () => void;
   onTeleport: (x: number, z: number, yaw: number) => void;
   onOpenPortal: (slug: string) => void;
@@ -55,11 +60,37 @@ export function MiniMapDialog({
           <circle cx="140" cy="140" r="54" fill="var(--md-sys-color-surface-container)" stroke="var(--md-sys-color-primary)" strokeWidth="2" />
           {/* Monolith */}
           <circle cx="140" cy="140" r="10" fill="var(--md-sys-color-tertiary)" />
-          {/* Player dot */}
+          {/* Active Tactical Ping Ring */}
+          {activePing ? (
+            <circle
+              cx={toSvg(activePing.x)}
+              cy={toSvg(activePing.z)}
+              r="11"
+              fill="none"
+              stroke={activePing.senderColor}
+              strokeWidth="2.5"
+              strokeDasharray="4 3"
+            />
+          ) : null}
+          {/* Remote Co-Op Teammate Dots */}
+          {peers.map((peer) => (
+            <circle
+              key={peer.id}
+              cx={toSvg(peer.x)}
+              cy={toSvg(peer.z)}
+              r="5.5"
+              fill={peer.color}
+              stroke="#070a14"
+              strokeWidth="1.5"
+            >
+              <title>{peer.name}</title>
+            </circle>
+          ))}
+          {/* Local Player dot */}
           <circle
             cx={toSvg(playerPos.x)}
             cy={toSvg(playerPos.z)}
-            r="6"
+            r="6.5"
             fill="var(--md-sys-color-secondary)"
             stroke="#ffffff"
             strokeWidth="2"
