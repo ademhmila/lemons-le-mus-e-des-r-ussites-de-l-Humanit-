@@ -63,7 +63,9 @@ mine/
 ├── .npmrc                              # verify-deps-before-run=false
 ├── .gitignore                          # Excludes node_modules, .next, out, .wrangler, .open-next
 ├── scripts/
-│   └── sync-defis.mjs                  # Scans src/defis/*/manifest.ts -> registry.generated.ts
+│   ├── sync-defis.mjs                  # Scans src/defis/*/manifest.ts -> registry.generated.ts
+│   ├── dev-ws-relay.mjs                # Zero-dependency RFC 6455 local WebSocket relay (:3001)
+│   └── dev-with-ws.mjs                 # Concurrent Next.js dev + :3001 WebSocket relay launcher
 ├── public/
 │   ├── _headers                        # Immutable cache headers for /_next/static/*
 │   └── manifest.webmanifest            # PWA installability metadata
@@ -106,16 +108,16 @@ mine/
     │   ├── SoundEngine.ts              # 100% procedural Web Audio API soundscape
     │   ├── AgenticLifeSimulator.ts     # Utility-based autonomous Agentic AI & market/family sim
     │   ├── ProceduralMaterials.ts      # Procedural floor, 4:1 signage, & 2:1 Giant TV textures
-    │   ├── ExplorerCharacter.ts        # Grounded (y=0) armored 3D explorer + custom suit color & 4:1 badge
-    │   ├── RemoteSquadManager.ts       # 60 FPS remote avatar interpolation + 3D Tactical Beacon rings
+    │   ├── ExplorerCharacter.ts        # 4 grounded (y=0) 3D explorer archetypes + custom suit & animations
+    │   ├── RemoteSquadManager.ts       # 60 FPS remote avatar/archetype interpolation + 3D Tactical Beacons
     │   ├── InputController.ts          # WASD + AZERTY ZQSD + Arrows + Space + Wheel zoom + 1-5 + Touch
     │   ├── CameraRig.ts                # 3rd-person orbit + wheel zoom + sprint FOV + anti-wall clamp
-    │   ├── MuseumBuilder.ts            # Rotunda dome lattice + 4 Halls + Click-to-Walk + 3D TV Lounge
+    │   ├── MuseumBuilder.ts            # Rotunda dome lattice, 4 Halls, holo-plinths, spinning exhibits & TV
     │   └── MuseumEngine.ts             # Velocity inertia, gravity jump, sliding collision, remote sync, PNG
     ├── multiplayer/
-    │   ├── types.ts                    # SquadPlayerState, TacticalPing, SquadDefiBridge, SUIT_COLORS
-    │   ├── SquadClient.ts              # Cloudflare WS (/api/ws) + BroadcastChannel auto-fallback client
-    │   └── SquadContext.tsx            # Global Co-Op Squad provider, ?room= auto-join & 5-Défis bridge
+    │   ├── types.ts                    # CharacterArchetype, SquadPlayerState, TacticalPing, SquadDefiBridge
+    │   ├── SquadClient.ts              # Cloudflare WS (/api/ws) + :3001 Dev Relay + BroadcastChannel fallback
+    │   └── SquadContext.tsx            # Global Co-Op Squad provider, archetype/profile persistence & 5-Défis bridge
     ├── store/
     │   └── MuseumContext.tsx           # Restored memories, ephemeral items, theme/a11y prefs
     └── components/
@@ -123,32 +125,34 @@ mine/
         │   ├── LiveAnnouncer.tsx       # Centralized polite aria-live announcer
         │   ├── LocaleHtmlSync.tsx      # Syncs document.documentElement.lang & dir on route switch
         │   ├── LocaleSwitcher.tsx      # FR / EN / AR switcher (prefetch={false})
-        │   └── RotateDevicePrompt.tsx  # Mobile/tablet portrait rotate-to-landscape card (auto-hides)
+        │   └── RotateDevicePrompt.tsx  # Portrait rotate-to-landscape card (auto-hides in landscape & 2D)
         ├── multiplayer/
-        │   ├── SquadHUD.tsx            # Top Squad Pill, Collapsible Tactical Pings & Auto-Translated Toast
-        │   └── SquadHubDialog.tsx      # Room Code / PUBLIC / Invite Copy / 2nd Tab Test & Live Roster
+        │   ├── SquadHUD.tsx            # Top Squad Pill, live teammate warp strip & Tactical Pings
+        │   └── SquadHubDialog.tsx      # Room Code / PUBLIC / Invite Copy / Archetype & Live Roster
         ├── m3/
-        │   ├── M3AccessibilityMenu.tsx # Non-modal <dialog popover="manual"> A11y controls
+        │   ├── AppShellContext.tsx     # Collapsible rail state (--rail-w), Settings Sheet & Welcome triggers
         │   ├── M3Button.tsx            # M3 button variants (filled/tonal/tertiary/outlined/fab/icon)
         │   ├── M3Chip.tsx              # Filter/assist chips with aria-pressed
         │   ├── M3Dialog.tsx            # Native <dialog> modal via showModal() + light-dismiss
         │   ├── M3Icon.tsx              # Local Apache 2.0 Material Symbols SVG registry
-        │   ├── M3Navigation.tsx        # Adaptive sticky Rail (>=600px) / 5-col Bottom Bar (<600px)
+        │   ├── M3Navigation.tsx        # Collapsible sticky Rail (>=600px) + Menu FAB & Swipeable <dialog> Drawer
+        │   ├── M3SettingsSheet.tsx     # Unified Settings Side/Bottom Sheet (Language, Sound, Display, A11y, Controls)
         │   └── M3SideSheet.tsx         # Responsive Side Sheet (desktop/tablet) / Bottom Sheet (mobile)
         └── museum/
             ├── AgenticCommandCenter.tsx # Giant TV 2046 Agentic AI, Markets, Quantum & VR School UI
-            ├── DesktopHintsHUD.tsx     # Compact PC shortcut bar (WASD/ZQSD, E, G, M, Space)
+            ├── DesktopHintsHUD.tsx     # Minimal [E] interact pill + optional keyboard shortcuts hint bar
             ├── EphemeralSubmitDialog.tsx # Visitor 2027–2046 form spawning live 3D holograms
             ├── ExhibitInspector.tsx    # Exhibit story + Anime.js memory restoration quiz
             ├── GuidedTourBar.tsx       # MÉMO-20 guided tour + Web Speech API narration
-            ├── IntroTimeJump.tsx       # Anime.js v4 2026->2046->2026 intro (skippable)
             ├── MiniMapDialog.tsx       # Interactive SVG floor plan + instant teleport
+            ├── MuseumActionsMenu.tsx   # Popover + focusgroup Actions & Hall Teleport menu
             ├── MuseumCanvas3D.tsx      # Client wrapper + StrictMode cleanup + WebGL 2D fallback
-            ├── MuseumExperience.tsx    # Top-level orchestrator for 3D / 2D / HUD / Modals
-            ├── MuseumGallery2D.tsx     # Full accessible 2D gallery with search & filters
+            ├── MuseumExperience.tsx    # Top-level orchestrator for 3D / locked-scroll 2D / minimal HUD / Modals
+            ├── MuseumGallery2D.tsx     # Fixed-header accessible 2D gallery with horizontal hall strip & filters
             ├── OracleDialog.tsx        # Central Monolith "Obscure AI Prompt" + 20y Easter Egg
             ├── PassportDialog.tsx      # 2046 Explorer Passport PNG + 3D Snapshot Photo mode
-            └── TouchControlsHUD.tsx    # Mobile/Tablet Virtual Joystick + D-Pad toggle + M3 FABs
+            ├── TouchControlsHUD.tsx    # Mobile/Tablet Virtual Joystick + D-Pad toggle + M3 FABs
+            └── WelcomeOverlay.tsx      # Pre-entry Language + 4-Character + Color + Solo/Group Room Launchpad
 ```
 
 ---
@@ -158,9 +162,9 @@ mine/
 ### A. 3D Anti-Distortion & Stability (`src/engine/`)
 1. **Strict 4:1 Signage Ratio:** Canvas signs in `ProceduralMaterials.ts` are `1024×256` and MUST map only to `PlaneGeometry(w, w / 4)` (`4.0×1.0`, `2.6×0.65`, `2.8×0.7`). Never stretch text planes.
 2. **Aspect Ratio & Responsive FOV:** `MuseumEngine.handleResize()` runs via `ResizeObserver`, sets `camera.aspect = width / height`, adjusts `fov` on narrow portrait screens (`aspect < 0.85 ? 58 : 48`), and calls `renderer.setSize(width, height, false)`.
-3. **Grounded Character (`y = 0`):** `ExplorerCharacter` boot bottoms rest strictly at local `y = 0.00`, with contact shadow at `y = 0.018` and visor on `+Z` (no `rotateY` on `SphereGeometry`).
+3. **Grounded Characters & 4 Archetypes (`y = 0`):** All 4 archetypes (`chrono`, `nova`, `titan`, `echo`) in `ExplorerCharacter` rest boot bottoms strictly at local `y = 0.00`, with contact shadow at `y = 0.018` and `+Z` forward orientation (no `rotateY` on `SphereGeometry`). Switching archetypes disposes prior `bodyDisposables` cleanly.
 4. **Zero Z-Fighting & Walkable Clamping:** Keep floor decals at `y >= 0.015`. Maintain `MuseumBuilder.clampPlayerPosition()` and `clampCameraPosition()` aligned with the Rotunda (`r <= 10.4`) and 4 cardinal corridors (`|perp| <= 3.7`, `along ∈ [9.5, 26.5]`).
-5. **Throttled React Callbacks & GPU Cleanup:** Only fire `onPlayerMove` when distance moved `> 0.25m`; dispose every geometry, material, texture, observer, listener, and `renderer` inside `dispose()`.
+5. **Throttled React Callbacks & GPU Cleanup:** Only fire `onPlayerMove` when delta exceeds thresholds; track every geometry/material/texture (including `createSculpture` primitives) in `disposables` and dispose everything inside `dispose()`.
 
 ### B. Next.js 16 & Dev/Prod Build Rules
 1. **NEVER set `trailingSlash: true` in `next.config.ts`:** In Next.js 16.5.0 dev mode, `trailingSlash: true` causes `/_next/hmr` WebSocket handshakes to fail with `HTTP 308`, stalling `debugChannel` and blocking React hydration (`hydrateRoot`).
@@ -171,9 +175,9 @@ mine/
 
 ### C. Google Material 3, RTL & Modern Web Guidance
 1. **Native `<dialog>` Only:** Modal dialogs use `showModal()` with `overscroll-behavior: contain` on `dialog:modal` and `dialog::backdrop` (`overflow: hidden`). Never add redundant `role="dialog"`, `aria-modal`, or manual focus traps.
-2. **Popover Anchoring:** Non-modal `<dialog popover="manual">` (`.m3-popover-panel`) must keep `inset-inline-start: auto; inset-block-end: auto; inset-inline-end: 16px;` to override Chromium's default `[popover]` `inset: 0`.
-3. **CSS Logical Properties:** Always use logical spacing/positioning (`ps-*`, `pe-*`, `inset-inline-*`, `border-inline-start`) so Arabic (`dir="rtl"`) mirrors cleanly. Keep `TouchControlsHUD` wrapped in `dir="ltr"` (with optional `swapTouchControls`).
-4. **Reduced Motion:** Respect `prefers-reduced-motion` via `Anime.js v4 createScope` and `@media (prefers-reduced-motion: no-preference)`. Never apply global `animation-duration: 0.01ms`.
+2. **Collapsible Rail, Swipeable Drawer & Popup Menu:** `.m3-nav-rail` collapses via `html[data-rail='collapsed']` (`--rail-w: 0px`), revealing `.m3-menu-fab` and the scroll-snap `<dialog className="m3-drawer">` (`navigation-drawer`). `MuseumActionsMenu` uses `[popover="auto"]` + nested `<div focusgroup="menu nomemory">` and CSS Anchor Positioning without explicit `role="menu"`/`menuitem`.
+3. **Locked 2D Container & Form Factor:** Never set `overflow-x: hidden` on `html, body`. In `2D` mode, `MuseumExperience` uses a contained `h-dvh overflow-y-auto overscroll-contain` wrapper with a solid `.m3-hud-bar--sticky` top bar so cards never scroll underneath floating HUD controls.
+4. **CSS Logical Properties & Reduced Motion:** Always use logical spacing/positioning (`ps-*`, `pe-*`, `inset-inline-*`, `border-inline-start`) so Arabic (`dir="rtl"`) mirrors cleanly. Keep `TouchControlsHUD` wrapped in `dir="ltr"` and respect `prefers-reduced-motion` via `Anime.js v4 createScope` and `@media (prefers-reduced-motion: no-preference)`.
 
 ### D. Co-Op Multiplayer Invariants (`worker/` & `src/multiplayer/`)
 1. **Solo-First Guarantee:** Never block any museum feature, memory restoration, or défi portal on multiplayer connection status.
