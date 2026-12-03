@@ -83,9 +83,9 @@ export function M3SideSheet({
         className="flex items-center justify-between gap-3 px-5 py-4"
         style={{ borderBottom: '1px solid var(--md-sys-color-outline-variant)' }}
       >
-        <h1 id={titleId} className="m3-title-large m-0">
+        <h2 id={titleId} className="m3-title-large m-0">
           {title}
-        </h1>
+        </h2>
         <M3Button
           variant="icon"
           icon="close"

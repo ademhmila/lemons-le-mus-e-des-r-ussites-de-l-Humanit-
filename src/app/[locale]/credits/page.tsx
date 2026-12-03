@@ -23,7 +23,7 @@ export default async function CreditsPage(props: {
   const dict = getDictionary(locale);
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-8 py-8 pb-24">
+    <div className="m3-subpage-wrap max-w-4xl mx-auto px-4 sm:px-8 py-8 pb-16">
       <header className="flex flex-wrap items-start justify-between gap-4 mb-8">
         <div>
           <p className="m3-label-large mb-1" style={{ color: 'var(--md-sys-color-tertiary)' }}>

@@ -207,7 +207,7 @@ export function DefiHost({
 
   return (
     <DefiErrorBoundary dict={dict}>
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-6 pb-24">
+      <div className="m3-subpage-wrap max-w-6xl mx-auto px-4 sm:px-8 py-6 pb-16">
         <header
           className="m3-surface-card p-5 mb-4 flex flex-wrap items-center justify-between gap-4"
           style={{ borderInlineStart: `6px solid ${manifest.portalColor}` }}
