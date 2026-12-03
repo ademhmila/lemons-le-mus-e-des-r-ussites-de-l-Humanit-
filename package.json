@@ -6,7 +6,8 @@
   "scripts": {
     "sync:defis": "node scripts/sync-defis.mjs",
     "predev": "node scripts/sync-defis.mjs",
-    "dev": "next dev",
+    "dev": "node scripts/dev-with-ws.mjs",
+    "dev:next": "next dev",
     "prebuild": "node scripts/sync-defis.mjs",
     "build": "next build",
     "start": "next start",
