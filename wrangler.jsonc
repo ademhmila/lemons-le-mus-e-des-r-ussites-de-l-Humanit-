@@ -1,10 +1,27 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "chronos-2046-n2i",
+  "main": "worker/multiplayer.ts",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./out",
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "404-page"
-  }
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/ws*", "/api/rooms*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "SQUAD_ROOM",
+        "class_name": "ChronosSquadRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["ChronosSquadRoom"]
+    }
+  ]
 }
