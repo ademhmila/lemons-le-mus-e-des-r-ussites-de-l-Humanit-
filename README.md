@@ -11,7 +11,9 @@ Triggered by an accidental prompt into an obscure AI that projected you into `20
 
 * **Anti-Distortion 3D Museum (`Three.js` + `Anime.js v4`):**
   * **Grounded 3D Explorer Character:** Articulated walk/idle kinematics, Chrono-Pack, and collision clamping across the Central Rotunda and 4 cardinal halls.
-  * **4 Thematic Halls (`2006–2046`):** *Climat & Énergie*, *Santé & Vivant*, *Tech, IA & Espace*, and *Insolite, Concours Lépine & 20 ans de Nuit de l'Info*.
+  * **4 Thematic Halls (`2006–2046`):** *Climat, Énergie & Espace* (Orbital Solar, Fusion, Lunar Mining), *Santé & Biotechs 2046* (Personalized DNA Medicine & BCI), *IA Agentique & Quantique*, and *Éducation VR, Robots & 20 ans de Nuit de l'Info* (Tracey Follows VR/AR Learning & Humanoids).
+  * **3D Agentic AI & Quantum Command Lounge (`Salon IA & TV 3D`):** Sit your 3D explorer in the ergonomic lounge chair facing a Giant 2:1 3D Screen and watch a real utility-based **Agentic AI algorithm** autonomously manage factories, stock market shocks, quantum drug discovery (Jensen Huang 2045–2046 outlook), and children's VR schooling.
+  * **Temporal Oracle, Time-Warp Slider, Procedural Sound & Passport 2046:** Query the Golden Monolith (including a 20th-anniversary Easter Egg for `"2006"`/`"nuitinfo"`), scrub eras `2006 ↔ 2046`, jump/wave (`Space`), and export a custom Explorer Passport or UI-free 3D Photo PNG.
   * **Memory Restoration Challenges:** Future exhibits (`2027–2046`) start as fading wireframe holograms and illuminate in full PBR + Anime.js v4 energy when restored.
   * **Live Ephemeral Exhibition (`Exposition Éphémère`):** Visitors submit their own `2027–2046` inventions via an accessible Material 3 `<dialog>` and spawn a live 3D hologram in the Rotunda.
   * **MÉMO-20 Guided Tour:** Camera-tracked tour with optional Web Speech API narration in French, English, and Arabic.
