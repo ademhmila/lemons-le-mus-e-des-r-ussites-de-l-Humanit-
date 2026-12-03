@@ -15,6 +15,7 @@ interface StoredPlayerAttachment {
   id: string;
   name: string;
   color: string;
+  archetype: 'chrono' | 'nova' | 'titan' | 'echo';
   x: number;
   y: number;
   z: number;
@@ -60,6 +61,10 @@ function clampNum(v: unknown, min: number, max: number, fallback = 0): number {
 function safeStr(v: unknown, maxLen: number, fallback = ''): string {
   if (typeof v !== 'string') return fallback;
   return v.trim().slice(0, maxLen) || fallback;
+}
+
+function safeArchetype(v: unknown): 'chrono' | 'nova' | 'titan' | 'echo' {
+  return v === 'nova' || v === 'titan' || v === 'echo' ? v : 'chrono';
 }
 
 /**
@@ -137,6 +142,7 @@ export class ChronosSquadRoom extends DurableObject<Env> {
       id: '',
       name: 'Explorer',
       color: '#5C9EFF',
+      archetype: 'chrono',
       x: 0,
       y: 0,
       z: 5.2,
@@ -173,6 +179,7 @@ export class ChronosSquadRoom extends DurableObject<Env> {
       id: '',
       name: 'Explorer',
       color: '#5C9EFF',
+      archetype: 'chrono' as const,
       x: 0,
       y: 0,
       z: 5.2,
@@ -193,6 +200,7 @@ export class ChronosSquadRoom extends DurableObject<Env> {
         id: safeStr(playerObj.id, 36, `exp_${Date.now()}`),
         name: safeStr(playerObj.name, 24, 'Explorer'),
         color: safeStr(playerObj.color, 16, '#5C9EFF'),
+        archetype: safeArchetype(playerObj.archetype),
         x: clampNum(playerObj.x, -30, 30, 0),
         y: clampNum(playerObj.y, 0, 5, 0),
         z: clampNum(playerObj.z, -30, 30, 5.2),
@@ -230,6 +238,7 @@ export class ChronosSquadRoom extends DurableObject<Env> {
         ...current,
         name: pose.name ? safeStr(pose.name, 24, current.name) : current.name,
         color: pose.color ? safeStr(pose.color, 16, current.color) : current.color,
+        archetype: pose.archetype ? safeArchetype(pose.archetype) : current.archetype ?? 'chrono',
         x: clampNum(pose.x, -30, 30, current.x),
         y: clampNum(pose.y, 0, 5, current.y),
         z: clampNum(pose.z, -30, 30, current.z),

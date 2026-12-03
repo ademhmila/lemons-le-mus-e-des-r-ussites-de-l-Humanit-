@@ -58,6 +58,7 @@ export function MuseumExperience({
 
   const {
     localPlayer,
+    roomCode,
     peers,
     activePing,
     lastRemoteEmote,
@@ -281,7 +282,7 @@ export function MuseumExperience({
           locale={locale}
           dict={dict}
           motionPaused={motionPaused}
-          initialRoomCode={initialRoomCode}
+          initialRoomCode={initialRoomCode ?? roomCode}
           onEnter={handleDismissWelcome}
         />
       ) : null}
@@ -399,6 +400,7 @@ export function MuseumExperience({
           <MuseumCanvas3D
             locale={locale}
             initialX={localPlayer.x}
+            localArchetype={localPlayer.archetype}
             localSuitColor={localPlayer.color}
             remotePlayers={peers}
             onEngineReady={(eng) => {

@@ -344,5 +344,11 @@ export interface Dictionary {
     actionsTitle: string;
     controlsBtn: string;
     welcomeScreenBtn: string;
+    characterLabel: string;
+    playSoloBtn: string;
+    playGroupBtn: string;
+    prepareTitle: string;
+    prepareSubtitle: string;
+    enterRoomBtn: string;
   };
 }

@@ -352,5 +352,11 @@ export const fr: Dictionary = {
     actionsTitle: 'Actions',
     controlsBtn: 'Commandes',
     welcomeScreenBtn: 'Écran d’accueil (Solo / Groupe)',
+    characterLabel: 'Choisissez votre explorateur 3D',
+    playSoloBtn: 'Entrer en Solo',
+    playGroupBtn: 'En groupe (Créer / Rejoindre)',
+    prepareTitle: 'Préparez votre visite',
+    prepareSubtitle: 'Choisissez votre langue, votre personnage et votre mode d’exploration.',
+    enterRoomBtn: 'Rejoindre la salle et entrer',
   },
 };

@@ -352,5 +352,11 @@ export const en: Dictionary = {
     actionsTitle: 'Actions',
     controlsBtn: 'Controls',
     welcomeScreenBtn: 'Welcome screen (Solo / Group)',
+    characterLabel: 'Choose your 3D explorer',
+    playSoloBtn: 'Enter Solo',
+    playGroupBtn: 'With Friends (Create / Join)',
+    prepareTitle: 'Prepare your visit',
+    prepareSubtitle: 'Pick your language, your explorer character, and how you want to visit.',
+    enterRoomBtn: 'Join room & enter',
   },
 };

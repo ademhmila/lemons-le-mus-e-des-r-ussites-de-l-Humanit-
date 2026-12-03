@@ -14,7 +14,10 @@ import type { Locale } from '@/i18n/config';
 import { useMuseum } from '@/store/MuseumContext';
 import { SquadClient } from './SquadClient';
 import {
+  CHARACTER_ARCHETYPES,
   SUIT_COLORS,
+  normalizeArchetype,
+  type CharacterArchetype,
   type DefiScoreEntry,
   type DefiSquadEvent,
   type SquadConnectionMode,
@@ -32,7 +35,7 @@ interface SquadContextValue {
   activePing: TacticalPing | null;
   lastRemoteEmote: { playerId: string; seq: number } | null;
   defiScores: Record<string, DefiScoreEntry[]>;
-  setLocalIdentity: (name: string, color: string) => void;
+  setLocalIdentity: (name: string, color: string, archetype?: CharacterArchetype) => void;
   connectRoom: (code: string) => void;
   disconnectRoom: () => void;
   updateLocalPose: (partial: {
@@ -93,6 +96,7 @@ export function SquadProvider({
     id: 'local_pending',
     name: 'Nuitudiant',
     color: SUIT_COLORS[0].hex,
+    archetype: 'chrono',
     x: 0,
     y: 0,
     z: 5.2,
@@ -133,14 +137,18 @@ export function SquadProvider({
     const shortCode = instanceId.replace(/-/g, '').slice(-4).toUpperCase();
     let savedName = isGuestTest ? `Ami-${shortCode}` : `Nuit-${shortCode}`;
     let savedColor: string = SUIT_COLORS[(instanceId.charCodeAt(0) + (isGuestTest ? 2 : 0)) % SUIT_COLORS.length].hex;
+    let savedArchetype: CharacterArchetype = isGuestTest
+      ? CHARACTER_ARCHETYPES[1 + (instanceId.charCodeAt(0) % (CHARACTER_ARCHETYPES.length - 1))].id
+      : 'chrono';
 
     if (!isGuestTest) {
       try {
         const raw = localStorage.getItem(PROFILE_KEY);
         if (raw) {
-          const p = JSON.parse(raw) as { name?: string; color?: string };
+          const p = JSON.parse(raw) as { name?: string; color?: string; archetype?: unknown };
           if (p.name) savedName = p.name;
           if (p.color) savedColor = p.color;
+          if (p.archetype) savedArchetype = normalizeArchetype(p.archetype);
         }
       } catch {
         // Ignore
@@ -156,6 +164,7 @@ export function SquadProvider({
       id: instanceId,
       name: savedName,
       color: savedColor,
+      archetype: savedArchetype,
       x: spawnOffsetX,
       z: 5.2,
       locale,
@@ -283,23 +292,31 @@ export function SquadProvider({
     clientRef.current?.sendMove(next);
   }, [locale, viewMode, activeHallId]);
 
-  const setLocalIdentity = useCallback((name: string, color: string) => {
-    const cleanName = name.trim().slice(0, 24) || 'Explorer';
-    try {
-      localStorage.setItem(PROFILE_KEY, JSON.stringify({ name: cleanName, color }));
-    } catch {
-      // Ignore
-    }
-    const next: SquadPlayerState = {
-      ...localPlayerRef.current,
-      name: cleanName,
-      color,
-      updatedAt: Date.now(),
-    };
-    localPlayerRef.current = next;
-    setLocalPlayer(next);
-    clientRef.current?.sendMove(next);
-  }, []);
+  const setLocalIdentity = useCallback(
+    (name: string, color: string, archetype?: CharacterArchetype) => {
+      const cleanName = name.trim().slice(0, 24) || 'Explorer';
+      const nextArch = archetype ?? localPlayerRef.current.archetype ?? 'chrono';
+      try {
+        localStorage.setItem(
+          PROFILE_KEY,
+          JSON.stringify({ name: cleanName, color, archetype: nextArch }),
+        );
+      } catch {
+        // Ignore
+      }
+      const next: SquadPlayerState = {
+        ...localPlayerRef.current,
+        name: cleanName,
+        color,
+        archetype: nextArch,
+        updatedAt: Date.now(),
+      };
+      localPlayerRef.current = next;
+      setLocalPlayer(next);
+      clientRef.current?.sendMove(next);
+    },
+    [],
+  );
 
   const connectRoom = useCallback((rawCode: string) => {
     const clean = rawCode.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16) || 'PUBLIC';

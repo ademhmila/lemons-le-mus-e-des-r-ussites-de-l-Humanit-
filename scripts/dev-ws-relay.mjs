@@ -88,6 +88,7 @@ function handleMessage(room, socket, rawText) {
       id: String(p.id || `exp_${Date.now()}`).slice(0, 36),
       name: String(p.name || 'Explorer').trim().slice(0, 24) || 'Explorer',
       color: String(p.color || '#5C9EFF').slice(0, 16),
+      archetype: p.archetype === 'nova' || p.archetype === 'titan' || p.archetype === 'echo' ? p.archetype : 'chrono',
       x: Number.isFinite(p.x) ? p.x : 0,
       y: Number.isFinite(p.y) ? p.y : 0,
       z: Number.isFinite(p.z) ? p.z : 5.2,
@@ -127,6 +128,10 @@ function handleMessage(room, socket, rawText) {
       ...current,
       name: pose.name ? String(pose.name).trim().slice(0, 24) || current.name : current.name,
       color: pose.color ? String(pose.color).slice(0, 16) : current.color,
+      archetype:
+        pose.archetype === 'nova' || pose.archetype === 'titan' || pose.archetype === 'echo' || pose.archetype === 'chrono'
+          ? pose.archetype
+          : current.archetype || 'chrono',
       x: Number.isFinite(pose.x) ? pose.x : current.x,
       y: Number.isFinite(pose.y) ? pose.y : current.y,
       z: Number.isFinite(pose.z) ? pose.z : current.z,

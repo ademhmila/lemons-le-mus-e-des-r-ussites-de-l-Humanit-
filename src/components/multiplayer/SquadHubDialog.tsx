@@ -5,7 +5,12 @@ import { getHallById } from '@/data/halls';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { useSquad } from '@/multiplayer/SquadContext';
-import { SUIT_COLORS, type SquadPlayerState } from '@/multiplayer/types';
+import {
+  CHARACTER_ARCHETYPES,
+  SUIT_COLORS,
+  type CharacterArchetype,
+  type SquadPlayerState,
+} from '@/multiplayer/types';
 import { M3Dialog } from '@/components/m3/M3Dialog';
 import { M3Button } from '@/components/m3/M3Button';
 import { M3Icon } from '@/components/m3/M3Icon';
@@ -50,6 +55,7 @@ export function SquadHubDialog({
 
   const [nameInput, setNameInput] = useState(localPlayer.name);
   const [selectedColor, setSelectedColor] = useState(localPlayer.color);
+  const [selectedArch, setSelectedArch] = useState<CharacterArchetype>(localPlayer.archetype ?? 'chrono');
   const [roomInput, setRoomInput] = useState(roomCode ?? 'NUIT26');
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const copyTimerRef = useRef<number | null>(null);
@@ -58,9 +64,10 @@ export function SquadHubDialog({
     if (open) {
       setNameInput(localPlayer.name);
       setSelectedColor(localPlayer.color);
+      setSelectedArch(localPlayer.archetype ?? 'chrono');
       setRoomInput(roomCode ?? 'NUIT26');
     }
-  }, [open, localPlayer.name, localPlayer.color, roomCode]);
+  }, [open, localPlayer.name, localPlayer.color, localPlayer.archetype, roomCode]);
 
   useEffect(() => {
     return () => {
@@ -93,7 +100,7 @@ export function SquadHubDialog({
         .toUpperCase()
         .replace(/[^A-Z0-9_-]/g, '')
         .slice(0, 16) || 'PUBLIC';
-    setLocalIdentity(nameInput, selectedColor);
+    setLocalIdentity(nameInput, selectedColor, selectedArch);
     setRoomInput(code);
     connectRoom(code);
   };
@@ -101,7 +108,7 @@ export function SquadHubDialog({
   const handleCreateRandomRoom = () => {
     const code = `N2I-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     setRoomInput(code);
-    setLocalIdentity(nameInput, selectedColor);
+    setLocalIdentity(nameInput, selectedColor, selectedArch);
     connectRoom(code);
   };
 
@@ -153,7 +160,7 @@ export function SquadHubDialog({
           ))}
         </ol>
 
-        {/* Step 1: Explorer Name & Suit Color */}
+        {/* Step 1: Explorer Name, Character Archetype & Suit Color */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="m3-field">
             <span className="m3-label-large">{dict.squad.nameLabel}</span>
@@ -163,7 +170,7 @@ export function SquadHubDialog({
               value={nameInput}
               onChange={(e) => {
                 setNameInput(e.target.value);
-                setLocalIdentity(e.target.value, selectedColor);
+                setLocalIdentity(e.target.value, selectedColor, selectedArch);
               }}
               className="m3-input"
             />
@@ -182,7 +189,7 @@ export function SquadHubDialog({
                     aria-pressed={active}
                     onClick={() => {
                       setSelectedColor(c.hex);
-                      setLocalIdentity(nameInput, c.hex);
+                      setLocalIdentity(nameInput, c.hex, selectedArch);
                     }}
                     className="w-10 h-10 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform"
                     style={{
@@ -197,6 +204,41 @@ export function SquadHubDialog({
                 );
               })}
             </div>
+          </div>
+        </div>
+
+        <div className="m3-field">
+          <span className="m3-label-large">{dict.ui.characterLabel}</span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {CHARACTER_ARCHETYPES.map((arch) => {
+              const active = selectedArch === arch.id;
+              return (
+                <button
+                  key={arch.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setSelectedArch(arch.id);
+                    setLocalIdentity(nameInput, selectedColor, arch.id);
+                  }}
+                  className="p-2.5 rounded-2xl text-start cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor: active
+                      ? 'var(--md-sys-color-secondary-container)'
+                      : 'var(--md-sys-color-surface-container-low)',
+                    color: active
+                      ? 'var(--md-sys-color-on-secondary-container)'
+                      : 'var(--md-sys-color-on-surface)',
+                    border: active
+                      ? '2px solid var(--md-sys-color-secondary)'
+                      : '1px solid var(--md-sys-color-outline-variant)',
+                  }}
+                >
+                  <p className="m3-label-large m-0 truncate">{arch.title[locale]}</p>
+                  <p className="m3-label-medium opacity-75 m-0 truncate">{arch.role[locale]}</p>
+                </button>
+              );
+            })}
           </div>
         </div>
 

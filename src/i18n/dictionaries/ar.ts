@@ -352,5 +352,11 @@ export const ar: Dictionary = {
     actionsTitle: 'إجراءات',
     controlsBtn: 'التحكم',
     welcomeScreenBtn: 'شاشة البداية (فردي / جماعي)',
+    characterLabel: 'اختر شخصيتك ثلاثية الأبعاد',
+    playSoloBtn: 'دخول فردي',
+    playGroupBtn: 'مع الأصدقاء (إنشاء / انضمام)',
+    prepareTitle: 'جهّز رحلتك قبل الدخول',
+    prepareSubtitle: 'اختر اللغة، شخصيتك، وطريقة استكشاف المتحف.',
+    enterRoomBtn: 'ادخل الغرفة والمتحف',
   },
 };
