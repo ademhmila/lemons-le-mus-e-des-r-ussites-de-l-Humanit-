@@ -117,11 +117,11 @@ export function TouchControlsHUD({
             resetStick();
           }}
           onPointerCancel={resetStick}
-          className="relative w-[124px] h-[124px] rounded-full m3-surface-glass flex items-center justify-center select-none"
+          className="relative w-[124px] h-[124px] [@media(max-height:500px)]:w-[94px] [@media(max-height:500px)]:h-[94px] rounded-full m3-surface-glass flex items-center justify-center select-none"
           style={{ touchAction: 'none' }}
         >
           <div
-            className="w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-transform duration-75"
+            className="w-12 h-12 [@media(max-height:500px)]:w-10 [@media(max-height:500px)]:h-10 rounded-full flex items-center justify-center shadow-lg transition-transform duration-75"
             style={{
               backgroundColor: 'var(--md-sys-color-primary-container)',
               color: 'var(--md-sys-color-on-primary-container)',
@@ -249,7 +249,7 @@ export function TouchControlsHUD({
   return (
     <div
       dir="ltr"
-      className="pointer-events-none fixed inset-x-0 bottom-[78px] sm:bottom-5 sm:ps-[94px] z-30 flex items-end justify-between px-3 sm:px-5 lg:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-[78px] sm:bottom-4 [@media(max-height:500px)]:bottom-2.5 sm:ps-[94px] [@media(max-height:500px)]:ps-[76px] z-30 flex items-end justify-between px-3 sm:px-5 lg:hidden"
     >
       {swapTouchControls ? (
         <>

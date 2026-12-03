@@ -2,8 +2,8 @@
 
 import React, { useMemo, useState } from 'react';
 import type { ExhibitItem, HallId } from '@/data/types';
-import { HALLS } from '@/data/halls';
-import { EXHIBITS, SEED_EPHEMERAL_EXHIBIT } from '@/data/exhibits';
+import { HALLS, getHallById } from '@/data/halls';
+import { EXHIBITS, FUTURE_EXHIBITS, SEED_EPHEMERAL_EXHIBIT } from '@/data/exhibits';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { useMuseum } from '@/store/MuseumContext';
@@ -14,11 +14,13 @@ export function MuseumGallery2D({
   locale,
   dict,
   onSelectExhibit,
+  onTeleportExhibit,
   onOpenPropose,
 }: {
   locale: Locale;
   dict: Dictionary;
   onSelectExhibit: (exhibit: ExhibitItem) => void;
+  onTeleportExhibit?: (exhibit: ExhibitItem) => void;
   onOpenPropose: () => void;
 }) {
   const { restoredIds, ephemeralExhibits } = useMuseum();
@@ -50,27 +52,75 @@ export function MuseumGallery2D({
     });
   }, [allItems, hallFilter, statusFilter, query, locale, restoredIds]);
 
+  const progressPct = Math.round(
+    (restoredIds.length / Math.max(1, FUTURE_EXHIBITS.length)) * 100,
+  );
+
   return (
-    <section className="max-w-6xl mx-auto px-4 sm:px-8 pt-24 pb-24">
-      <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
-        <div>
-          <h1 className="m3-headline-large m-0">{dict.gallery2d.title}</h1>
-          <p className="m3-body-large opacity-80 mt-1 mb-0">{dict.gallery2d.subtitle}</p>
+    <section className="@container max-w-6xl mx-auto px-4 sm:px-8 pt-24 pb-24">
+      {/* Hero Header + Restoration Progress Card */}
+      <div className="m3-surface-card p-5 sm:p-7 mb-6 flex flex-col gap-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="m3-label-large mb-1" style={{ color: 'var(--md-sys-color-tertiary)' }}>
+              {dict.brand.name} • {dict.brand.edition}
+            </p>
+            <h1 className="m3-headline-large m-0">{dict.gallery2d.title}</h1>
+            <p className="m3-body-large opacity-80 mt-1 mb-0 max-w-2xl">{dict.gallery2d.subtitle}</p>
+          </div>
+          <M3Button variant="filled" icon="add" onClick={onOpenPropose}>
+            {dict.hud.proposeSuccess}
+          </M3Button>
         </div>
-        <M3Button variant="filled" icon="add" onClick={onOpenPropose}>
-          {dict.hud.proposeSuccess}
-        </M3Button>
+
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2 m3-label-large">
+            <span>{dict.hud.memoryCounter}</span>
+            <span style={{ color: 'var(--md-sys-color-secondary)' }}>
+              {restoredIds.length} / {FUTURE_EXHIBITS.length} ({progressPct}%)
+            </span>
+          </div>
+          <div
+            className="w-full h-2.5 rounded-full overflow-hidden"
+            style={{ backgroundColor: 'var(--md-sys-color-surface-container-highest)' }}
+            role="progressbar"
+            aria-valuenow={progressPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={dict.hud.memoryCounter}
+          >
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${progressPct}%`,
+                background: 'linear-gradient(to right, var(--md-sys-color-primary), var(--md-sys-color-secondary))',
+              }}
+            />
+          </div>
+        </div>
       </div>
 
-      <div className="flex flex-col gap-3 mb-6">
-        <input
-          type="search"
-          aria-label={dict.gallery2d.searchPlaceholder}
-          placeholder={dict.gallery2d.searchPlaceholder}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="m3-input max-w-md"
-        />
+      {/* Filter & Search Toolbar */}
+      <div className="m3-surface-glass rounded-3xl p-4 mb-6 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <input
+            type="search"
+            aria-label={dict.gallery2d.searchPlaceholder}
+            placeholder={dict.gallery2d.searchPlaceholder}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="m3-input max-w-md flex-1 min-w-[220px]"
+          />
+          <span
+            className="px-3.5 py-1.5 rounded-full m3-label-medium"
+            style={{
+              backgroundColor: 'var(--md-sys-color-surface-container-highest)',
+              color: 'var(--md-sys-color-on-surface)',
+            }}
+          >
+            {filtered.length} {dict.gallery2d.resultsCount}
+          </span>
+        </div>
 
         <div className="flex flex-wrap gap-2">
           <M3Chip
@@ -117,17 +167,18 @@ export function MuseumGallery2D({
           <p className="m3-body-large opacity-80 m-0">{dict.gallery2d.emptyResults}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3 gap-4">
           {filtered.map((item) => {
             const isRestored = item.era !== 'future' || restoredIds.includes(item.id);
+            const hall = getHallById(item.hallId);
             return (
               <article
                 key={item.id}
-                className="m3-surface-card p-5 flex flex-col justify-between gap-4"
+                className="m3-surface-card m3-card-interactive p-5 flex flex-col justify-between gap-4"
                 style={{ borderTop: `4px solid ${item.accentColor}` }}
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                     <span className="m3-label-large" style={{ color: item.accentColor }}>
                       {item.year}
                     </span>
@@ -149,17 +200,36 @@ export function MuseumGallery2D({
                           : dict.exhibit.futureBadge}
                     </span>
                   </div>
+                  {hall ? (
+                    <p className="m3-label-medium opacity-75 m-0 mb-1" style={{ color: hall.color }}>
+                      {hall.title[locale]}
+                    </p>
+                  ) : null}
                   <h2 className="m3-title-large m-0 mb-1.5">{item.title[locale]}</h2>
                   <p className="m3-body-medium opacity-85 m-0">{item.tagline[locale]}</p>
                 </div>
 
-                <M3Button
-                  variant={isRestored ? 'tonal' : 'filled'}
-                  icon="eye"
-                  onClick={() => onSelectExhibit(item)}
-                >
-                  {isRestored ? dict.hud.inspectExhibit : dict.exhibit.restoreHeading}
-                </M3Button>
+                <div className="flex items-center gap-2 pt-1">
+                  <M3Button
+                    variant={isRestored ? 'tonal' : 'filled'}
+                    icon="eye"
+                    onClick={() => onSelectExhibit(item)}
+                    className="flex-1"
+                  >
+                    {isRestored ? dict.hud.inspectExhibit : dict.exhibit.restoreHeading}
+                  </M3Button>
+                  {onTeleportExhibit ? (
+                    <M3Button
+                      variant="outlined"
+                      icon="compass"
+                      aria-label={`${dict.exhibit.teleportHere}: ${item.title[locale]}`}
+                      onClick={() => onTeleportExhibit(item)}
+                      className="!px-3"
+                    >
+                      3D
+                    </M3Button>
+                  ) : null}
+                </div>
               </article>
             );
           })}

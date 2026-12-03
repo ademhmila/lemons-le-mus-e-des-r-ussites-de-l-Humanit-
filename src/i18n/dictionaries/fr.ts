@@ -57,6 +57,8 @@ export const fr: Dictionary = {
     timeWarp: 'Époque',
     auroraUnlocked: 'Aurore 2046 débloquée !',
     jumpWave: 'Sauter',
+    quickTravel: 'Accès rapide',
+    tapFloorHint: 'Clic au sol : marcher • Molette : zoom • 1-5 : salles',
   },
   controls: {
     moveHint: 'WASD / ZQSD / Flèches : Déplacer',
@@ -154,6 +156,13 @@ export const fr: Dictionary = {
     filterEphemeral: 'Éphémères',
     ephemeralSectionTitle: 'Exposition Éphémère des Visiteurs',
     emptyResults: 'Aucune réussite ne correspond à votre filtre.',
+    resultsCount: 'éléments affichés',
+  },
+  rotatePrompt: {
+    badge: 'EXPÉRIENCE OPTIMALE 3D & 2D',
+    title: 'Tournez votre téléphone ou tablette',
+    body: 'Basculez votre appareil en mode paysage (horizontal) pour profiter pleinement du musée 3D CHRONOS 2046 et des commandes ergonomiques. Cet écran disparaît automatiquement dès la rotation.',
+    continuePortrait: 'Continuer quand même en portrait',
   },
   timeline: {
     title: 'Chronologie Vivante : 2006 – 2046',

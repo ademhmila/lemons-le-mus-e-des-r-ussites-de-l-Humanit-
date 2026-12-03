@@ -48,7 +48,7 @@ export default async function TimelinePage(props: {
                 }}
               />
               <article
-                className="m3-surface-card p-5"
+                className="m3-surface-card m3-card-interactive p-5"
                 style={{ borderInlineStart: `5px solid ${item.accentColor}` }}
               >
                 <div className="flex flex-wrap items-center gap-2 mb-2">

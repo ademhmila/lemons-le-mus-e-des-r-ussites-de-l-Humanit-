@@ -57,6 +57,8 @@ export const ar: Dictionary = {
     timeWarp: 'الحقبة',
     auroraUnlocked: 'تم تفعيل شفق 2046!',
     jumpWave: 'قفزة',
+    quickTravel: 'تنقل سريع',
+    tapFloorHint: 'نقر على الأرض: مشي • العجلة: تقريب • 1-5: القاعات',
   },
   controls: {
     moveHint: 'WASD / ZQSD / الأسهم: حركة',
@@ -154,6 +156,13 @@ export const ar: Dictionary = {
     filterEphemeral: 'المؤقتة',
     ephemeralSectionTitle: 'المعرض المؤقت للزوار',
     emptyResults: 'لا توجد نتائج مطابقة لبحثك.',
+    resultsCount: 'معروضات ظاهرة',
+  },
+  rotatePrompt: {
+    badge: 'تجربة مثالية ثلاثية وثنائية الأبعاد',
+    title: 'اقلب الهاتف أو التابلت إلى الوضع الأفقي',
+    body: 'أدر جهازك إلى الوضع الأفقي للاستمتاع الكامل بمتحف كرونوس 2046 ثلاثي الأبعاد وأزرار التحكم المريحة. ستختفي هذه البطاقة تلقائياً بمجرد قلب الجهاز.',
+    continuePortrait: 'المتابعة بالوضع العمودي على أي حال',
   },
   timeline: {
     title: 'الخط الزمني الحي: 2006 – 2046',

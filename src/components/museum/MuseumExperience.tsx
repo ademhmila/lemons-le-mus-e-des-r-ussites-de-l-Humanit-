@@ -6,7 +6,7 @@ import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import type { ExhibitItem, HallId } from '@/data/types';
 import { EXHIBITS, FUTURE_EXHIBITS } from '@/data/exhibits';
-import { getHallById } from '@/data/halls';
+import { HALLS, getHallById } from '@/data/halls';
 import type { MuseumEngine } from '@/engine/MuseumEngine';
 import type { InteractableTarget } from '@/engine/types';
 import { createInitialLifeSimState, type LifeSimState } from '@/engine/AgenticLifeSimulator';
@@ -224,16 +224,16 @@ export function MuseumExperience({
       ) : null}
 
       {/* Top Floating Material 3 HUD */}
-      <header className="pointer-events-none fixed top-3 inset-x-3 sm:ps-[102px] sm:pe-4 z-30 flex flex-wrap items-center justify-between gap-2">
-        <div className="pointer-events-auto flex flex-col gap-1.5">
-          <div className="m3-surface-glass rounded-full px-4 py-2 flex items-center gap-3">
+      <header className="pointer-events-none fixed top-2.5 sm:top-3 inset-x-3 sm:ps-[102px] [@media(max-height:500px)]:ps-[90px] sm:pe-4 z-30 flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="pointer-events-auto m3-surface-glass rounded-full px-3.5 sm:px-4 py-1.5 sm:py-2 flex items-center gap-2.5 sm:gap-3">
             <span
               className="w-3 h-3 rounded-full shrink-0"
               style={{ backgroundColor: currentHallColor }}
               aria-hidden="true"
             />
             <div className="leading-tight">
-              <p className="m3-label-medium opacity-75 m-0">{dict.brand.name}</p>
+              <p className="m3-label-medium opacity-75 m-0 [@media(max-height:500px)]:hidden">{dict.brand.name}</p>
               <p className="m3-title-medium m-0">{currentZoneName}</p>
             </div>
             <span
@@ -247,9 +247,138 @@ export function MuseumExperience({
             </span>
           </div>
 
-          {/* Desktop/Tablet Live Time-Warp Slider (2006 - 2046) */}
-          {viewMode === '3d' ? (
-            <div className="hidden md:flex items-center gap-2.5 m3-surface-glass rounded-full px-3.5 py-1.5 w-fit">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <div className="sm:hidden">
+              <LocaleSwitcher currentLocale={locale} />
+            </div>
+
+            <M3Button
+              variant="elevated"
+              icon={soundEnabled ? 'volume' : 'volume_off'}
+              aria-label={soundEnabled ? dict.hud.soundOn : dict.hud.soundOff}
+              aria-pressed={soundEnabled}
+              onClick={() => {
+                const next = !soundEnabled;
+                setSoundEnabled(next);
+                soundEngine.setEnabled(next);
+                if (next) soundEngine.playClick();
+              }}
+              className="!min-h-[42px] !min-w-[42px] !p-0"
+            />
+
+            <M3Button
+              variant="elevated"
+              icon="badge"
+              aria-label={dict.hud.passport}
+              onClick={() => setPassportOpen(true)}
+              className="!min-h-[42px] !px-3"
+            >
+              <span className="hidden xl:inline">{dict.hud.passport}</span>
+            </M3Button>
+
+            <M3Button
+              variant="elevated"
+              icon="map"
+              aria-label={dict.nav.minimap}
+              onClick={() => setMinimapOpen(true)}
+              className="!min-h-[42px] !px-3.5"
+            >
+              <span className="hidden md:inline">{dict.nav.minimap}</span>
+            </M3Button>
+
+            <M3Button
+              variant="elevated"
+              icon="add"
+              aria-label={dict.nav.propose}
+              onClick={() => setEphemeralOpen(true)}
+              className="!min-h-[42px] !px-3.5"
+            >
+              <span className="hidden md:inline">{dict.nav.propose}</span>
+            </M3Button>
+
+            {viewMode === '3d' ? (
+              <M3Button
+                variant={tourActive ? 'tertiary' : 'tonal'}
+                icon={tourActive ? 'pause' : 'play'}
+                onClick={handleToggleTour}
+                className="hidden lg:inline-flex !min-h-[42px] !px-4"
+              >
+                {tourActive ? dict.hud.stopTour : dict.hud.guidedTour}
+              </M3Button>
+            ) : null}
+
+            <M3Button
+              variant="filled"
+              icon={viewMode === '3d' ? 'grid' : 'cube'}
+              onClick={() => {
+                const nextMode = viewMode === '3d' ? '2d' : '3d';
+                setNearestTarget(null);
+                if (nextMode === '3d') {
+                  setActiveHallId('rotunda');
+                  setPlayerPos({ x: 0, z: 5.2 });
+                }
+                setViewMode(nextMode);
+              }}
+              aria-label={viewMode === '3d' ? dict.hud.switchModeTo2d : dict.hud.switchModeTo3d}
+              className="!min-h-[42px] !px-3.5"
+            >
+              {viewMode === '3d' ? dict.hud.mode2d : dict.hud.mode3d}
+            </M3Button>
+          </div>
+        </div>
+
+        {/* Row 2: Quick-Jump Hall Pills + Time-Warp Slider (Desktop & Tablet) */}
+        {viewMode === '3d' ? (
+          <div className="pointer-events-auto hidden md:flex [@media(max-height:500px)]:hidden flex-wrap items-center gap-1.5 w-fit">
+            <div className="flex items-center gap-1 m3-surface-glass rounded-full p-1">
+              <button
+                type="button"
+                onClick={() => engineRef.current?.teleportTo(0, 5.2, Math.PI)}
+                className="px-2.5 py-1 rounded-full border-0 cursor-pointer m3-label-medium transition-colors"
+                style={{
+                  backgroundColor:
+                    activeHallId === 'rotunda' ? 'var(--md-sys-color-primary-container)' : 'transparent',
+                  color:
+                    activeHallId === 'rotunda'
+                      ? 'var(--md-sys-color-on-primary-container)'
+                      : 'var(--md-sys-color-on-surface-variant)',
+                }}
+              >
+                1 • {dict.hud.rotundaName}
+              </button>
+              {HALLS.map((hall, idx) => (
+                <button
+                  key={hall.id}
+                  type="button"
+                  onClick={() =>
+                    engineRef.current?.teleportTo(
+                      hall.spawnPosition[0],
+                      hall.spawnPosition[1],
+                      hall.spawnYaw,
+                    )
+                  }
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border-0 cursor-pointer m3-label-medium transition-colors"
+                  style={{
+                    backgroundColor:
+                      activeHallId === hall.id ? 'var(--md-sys-color-secondary-container)' : 'transparent',
+                    color:
+                      activeHallId === hall.id
+                        ? 'var(--md-sys-color-on-secondary-container)'
+                        : 'var(--md-sys-color-on-surface-variant)',
+                  }}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: hall.color }}
+                    aria-hidden="true"
+                  />
+                  <span className="hidden 2xl:inline">{idx + 2} • {hall.title[locale]}</span>
+                  <span className="2xl:hidden">{idx + 2} • {hall.title[locale].split(',')[0].split('&')[0].trim()}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 m3-surface-glass rounded-full px-3 py-1.5 w-fit">
               <label htmlFor="time-warp-range" className="m3-label-medium opacity-85">
                 {dict.hud.timeWarp}: <strong style={{ color: 'var(--md-sys-color-tertiary)' }}>{timeWarpYear}</strong>
               </label>
@@ -264,90 +393,11 @@ export function MuseumExperience({
                   setTimeWarpYear(y);
                   engineRef.current?.setTimeWarpYear(y);
                 }}
-                className="w-28 cursor-pointer"
+                className="w-24 cursor-pointer"
               />
             </div>
-          ) : null}
-        </div>
-
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <div className="sm:hidden">
-            <LocaleSwitcher currentLocale={locale} />
           </div>
-
-          <M3Button
-            variant="elevated"
-            icon={soundEnabled ? 'volume' : 'volume_off'}
-            aria-label={soundEnabled ? dict.hud.soundOn : dict.hud.soundOff}
-            aria-pressed={soundEnabled}
-            onClick={() => {
-              const next = !soundEnabled;
-              setSoundEnabled(next);
-              soundEngine.setEnabled(next);
-              if (next) soundEngine.playClick();
-            }}
-            className="!min-h-[42px] !min-w-[42px] !p-0"
-          />
-
-          <M3Button
-            variant="elevated"
-            icon="badge"
-            aria-label={dict.hud.passport}
-            onClick={() => setPassportOpen(true)}
-            className="!min-h-[42px] !px-3"
-          >
-            <span className="hidden xl:inline">{dict.hud.passport}</span>
-          </M3Button>
-
-          <M3Button
-            variant="elevated"
-            icon="map"
-            aria-label={dict.nav.minimap}
-            onClick={() => setMinimapOpen(true)}
-            className="!min-h-[42px] !px-3.5"
-          >
-            <span className="hidden md:inline">{dict.nav.minimap}</span>
-          </M3Button>
-
-          <M3Button
-            variant="elevated"
-            icon="add"
-            aria-label={dict.nav.propose}
-            onClick={() => setEphemeralOpen(true)}
-            className="!min-h-[42px] !px-3.5"
-          >
-            <span className="hidden md:inline">{dict.nav.propose}</span>
-          </M3Button>
-
-          {viewMode === '3d' ? (
-            <M3Button
-              variant={tourActive ? 'tertiary' : 'tonal'}
-              icon={tourActive ? 'pause' : 'play'}
-              onClick={handleToggleTour}
-              className="hidden lg:inline-flex !min-h-[42px] !px-4"
-            >
-              {tourActive ? dict.hud.stopTour : dict.hud.guidedTour}
-            </M3Button>
-          ) : null}
-
-          <M3Button
-            variant="filled"
-            icon={viewMode === '3d' ? 'grid' : 'cube'}
-            onClick={() => {
-              const nextMode = viewMode === '3d' ? '2d' : '3d';
-              setNearestTarget(null);
-              if (nextMode === '3d') {
-                setActiveHallId('rotunda');
-                setPlayerPos({ x: 0, z: 5.2 });
-              }
-              setViewMode(nextMode);
-            }}
-            aria-label={viewMode === '3d' ? dict.hud.switchModeTo2d : dict.hud.switchModeTo3d}
-            className="!min-h-[42px] !px-3.5"
-          >
-            {viewMode === '3d' ? dict.hud.mode2d : dict.hud.mode3d}
-          </M3Button>
-        </div>
+        ) : null}
       </header>
 
       {/* Main Content: 3D Museum or Accessible 2D Gallery */}
@@ -396,6 +446,19 @@ export function MuseumExperience({
           locale={locale}
           dict={dict}
           onSelectExhibit={(item) => setSelectedExhibit(item)}
+          onTeleportExhibit={(ex) => {
+            setViewMode('3d');
+            window.setTimeout(() => {
+              const dist = Math.hypot(ex.position[0], ex.position[2]) || 1;
+              const nx = ex.position[0] / dist;
+              const nz = ex.position[2] / dist;
+              engineRef.current?.teleportTo(
+                ex.position[0] - nx * 2.5,
+                ex.position[2] - nz * 2.5,
+                Math.atan2(nx, nz),
+              );
+            }, 120);
+          }}
           onOpenPropose={() => setEphemeralOpen(true)}
         />
       )}

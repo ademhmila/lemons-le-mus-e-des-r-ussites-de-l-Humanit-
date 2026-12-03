@@ -29,7 +29,7 @@ export function M3Navigation({ locale, dict }: M3NavigationProps) {
     <>
       <nav aria-label={dict.nav.primaryLabel} className="m3-nav-rail">
         <div className="flex sm:flex-col items-center justify-around sm:justify-between gap-2 sm:h-full">
-          <div className="hidden sm:flex flex-col items-center gap-1 pt-1">
+          <div className="m3-nav-rail-brand hidden sm:flex flex-col items-center gap-1 pt-1">
             <Link
               href={`/${locale}`}
               className="flex items-center justify-center w-12 h-12 rounded-2xl no-underline font-bold"
@@ -43,7 +43,7 @@ export function M3Navigation({ locale, dict }: M3NavigationProps) {
             </Link>
           </div>
 
-          <ul className="grid grid-cols-5 sm:flex sm:flex-col items-center justify-around sm:justify-center gap-0.5 sm:gap-3 m-0 p-0 list-none w-full sm:w-auto sm:flex-1">
+          <ul className="m3-nav-rail-list grid grid-cols-5 sm:flex sm:flex-col items-center justify-around sm:justify-center gap-0.5 sm:gap-3 m-0 p-0 list-none w-full sm:w-auto sm:flex-1">
             {items.map((item) => {
               const active = item.matchExact
                 ? pathname === item.href
@@ -55,7 +55,7 @@ export function M3Navigation({ locale, dict }: M3NavigationProps) {
                     href={item.href}
                     prefetch={false}
                     aria-current={active ? 'page' : undefined}
-                    className="flex flex-col items-center justify-center gap-1 no-underline rounded-2xl px-1 sm:px-2 py-1 min-w-0 sm:min-w-[56px] min-h-[48px] transition-colors"
+                    className="m3-nav-rail-link flex flex-col items-center justify-center gap-1 no-underline rounded-2xl px-1 sm:px-1.5 py-1 min-w-0 sm:min-w-[56px] min-h-[48px] transition-colors"
                     style={{
                       color: active
                         ? 'var(--md-sys-color-on-secondary-container)'
@@ -63,7 +63,7 @@ export function M3Navigation({ locale, dict }: M3NavigationProps) {
                     }}
                   >
                     <span
-                      className="flex items-center justify-center w-11 sm:w-14 h-7 sm:h-8 rounded-full transition-colors"
+                      className="m3-nav-rail-pill flex items-center justify-center w-11 sm:w-14 h-7 sm:h-8 rounded-full transition-colors"
                       style={{
                         backgroundColor: active
                           ? 'var(--md-sys-color-secondary-container)'
@@ -72,7 +72,7 @@ export function M3Navigation({ locale, dict }: M3NavigationProps) {
                     >
                       <M3Icon name={item.icon} size={20} />
                     </span>
-                    <span className="m3-label-medium !text-[11px] sm:!text-[12px] text-center leading-tight max-w-full truncate">
+                    <span className="m3-label-medium !text-[10px] sm:!text-[11px] text-center leading-tight max-w-full truncate">
                       {item.label}
                     </span>
                   </Link>
@@ -99,7 +99,7 @@ export function M3Navigation({ locale, dict }: M3NavigationProps) {
             </li>
           </ul>
 
-          <div className="hidden sm:flex flex-col items-center gap-3 pb-1">
+          <div className="m3-nav-rail-footer hidden sm:flex flex-col items-center gap-3 pb-1">
             <LocaleSwitcher currentLocale={locale} compact />
             <button
               type="button"
@@ -107,7 +107,7 @@ export function M3Navigation({ locale, dict }: M3NavigationProps) {
               aria-controls="a11y-panel"
               aria-label={dict.nav.accessibility}
               onClick={() => setA11yOpen((v) => !v)}
-              className="m3-btn m3-btn--tonal !min-w-[48px] !min-h-[48px] !p-0 rounded-2xl"
+              className="m3-btn m3-btn--tonal !min-w-[42px] !min-h-[42px] sm:!min-w-[48px] sm:!min-h-[48px] !p-0 rounded-2xl"
             >
               <M3Icon name="accessibility" size={22} />
             </button>

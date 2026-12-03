@@ -54,6 +54,8 @@ export interface Dictionary {
     timeWarp: string;
     auroraUnlocked: string;
     jumpWave: string;
+    quickTravel: string;
+    tapFloorHint: string;
   };
   controls: {
     moveHint: string;
@@ -151,6 +153,13 @@ export interface Dictionary {
     filterEphemeral: string;
     ephemeralSectionTitle: string;
     emptyResults: string;
+    resultsCount: string;
+  };
+  rotatePrompt: {
+    badge: string;
+    title: string;
+    body: string;
+    continuePortrait: string;
   };
   timeline: {
     title: string;

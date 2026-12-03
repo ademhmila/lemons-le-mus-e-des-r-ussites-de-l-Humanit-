@@ -5,6 +5,7 @@ import { MuseumProvider } from '@/store/MuseumContext';
 import { M3Navigation } from '@/components/m3/M3Navigation';
 import { LiveAnnouncer } from '@/components/common/LiveAnnouncer';
 import { LocaleHtmlSync } from '@/components/common/LocaleHtmlSync';
+import { RotateDevicePrompt } from '@/components/common/RotateDevicePrompt';
 
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
@@ -34,6 +35,7 @@ export default async function LocaleLayout(props: {
           {props.children}
         </main>
         <LiveAnnouncer />
+        <RotateDevicePrompt dict={dict} />
       </div>
     </MuseumProvider>
   );

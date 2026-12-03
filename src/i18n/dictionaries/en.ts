@@ -57,6 +57,8 @@ export const en: Dictionary = {
     timeWarp: 'Era',
     auroraUnlocked: '2046 Aurora Unlocked!',
     jumpWave: 'Jump',
+    quickTravel: 'Quick travel',
+    tapFloorHint: 'Click floor: walk • Wheel: zoom • 1-5: halls',
   },
   controls: {
     moveHint: 'WASD / ZQSD / Arrows: Move',
@@ -154,6 +156,13 @@ export const en: Dictionary = {
     filterEphemeral: 'Ephemeral',
     ephemeralSectionTitle: 'Visitor Ephemeral Exhibition',
     emptyResults: 'No achievements match your current filter.',
+    resultsCount: 'items shown',
+  },
+  rotatePrompt: {
+    badge: 'OPTIMAL 3D & 2D EXPERIENCE',
+    title: 'Rotate your phone or tablet',
+    body: 'Turn your device to landscape (horizontal) mode to enjoy the full CHRONOS 2046 3D museum and ergonomic controls. This card disappears automatically as soon as you rotate.',
+    continuePortrait: 'Continue in portrait anyway',
   },
   timeline: {
     title: 'Living Timeline: 2006 – 2046',

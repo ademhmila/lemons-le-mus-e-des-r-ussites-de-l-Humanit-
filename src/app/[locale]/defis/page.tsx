@@ -36,7 +36,7 @@ export default async function DefisHubPage(props: {
         {DEFI_PLUGINS.map((plugin) => (
           <article
             key={plugin.slug}
-            className="m3-surface-card p-6 flex flex-col justify-between gap-5"
+            className="m3-surface-card m3-card-interactive p-6 flex flex-col justify-between gap-5"
             style={{ borderTop: `5px solid ${plugin.portalColor}` }}
           >
             <div>
