@@ -8,41 +8,42 @@ import { M3Button } from '@/components/m3/M3Button';
 export function DesktopHintsHUD({
   dict,
   nearestTarget,
+  showControls,
   onInteract,
 }: {
   dict: Dictionary;
   nearestTarget: InteractableTarget | null;
+  showControls: boolean;
   onInteract: () => void;
 }) {
-  return (
-    <div className="pointer-events-none fixed bottom-4 inset-x-0 sm:ps-[86px] z-20 hidden lg:flex flex-col items-center gap-1.5 px-4">
-      <div className="pointer-events-auto m3-surface-glass rounded-full px-4 py-2 flex items-center gap-4">
-        <span className="m3-label-medium opacity-85">{dict.controls.moveHint}</span>
-        <span aria-hidden="true" className="opacity-35">•</span>
-        <span className="m3-label-medium opacity-85">{dict.controls.lookHint}</span>
-        <span aria-hidden="true" className="opacity-35">•</span>
-        <span className="m3-label-medium opacity-85">{dict.controls.tourHint}</span>
-        <span aria-hidden="true" className="opacity-35">•</span>
-        <span className="m3-label-medium opacity-85">{dict.controls.mapHint}</span>
-        <span aria-hidden="true" className="opacity-35">•</span>
-        <span className="m3-label-medium opacity-85">{dict.controls.jumpHint}</span>
+  if (!nearestTarget && !showControls) return null;
 
-        {nearestTarget ? (
+  return (
+    <div className="pointer-events-none fixed bottom-4 inset-x-0 z-20 hidden lg:flex flex-col items-center gap-2 px-4">
+      {nearestTarget ? (
+        <div className="pointer-events-auto">
           <M3Button
             variant="tertiary"
             icon="eye"
             onClick={onInteract}
-            className="!min-h-[36px] !py-1 !px-3.5 m3-ambient-pulse"
+            className="!min-h-[42px] !px-4 m3-ambient-pulse"
           >
             [E] {nearestTarget.label}
           </M3Button>
-        ) : (
-          <span className="m3-label-medium opacity-70">{dict.controls.interactHint}</span>
-        )}
-      </div>
-      <p className="m3-label-medium opacity-65 m-0 px-3 py-0.5 rounded-full m3-surface-glass">
-        {dict.hud.tapFloorHint}
-      </p>
+        </div>
+      ) : null}
+
+      {showControls ? (
+        <div className="pointer-events-auto m3-surface-glass rounded-full px-4 py-1.5 flex items-center gap-3 m3-label-medium opacity-85">
+          <span>{dict.controls.moveHint}</span>
+          <span aria-hidden="true" className="opacity-35">•</span>
+          <span>{dict.controls.lookHint}</span>
+          <span aria-hidden="true" className="opacity-35">•</span>
+          <span>{dict.controls.jumpHint}</span>
+          <span aria-hidden="true" className="opacity-35">•</span>
+          <span>{dict.controls.interactHint}</span>
+        </div>
+      ) : null}
     </div>
   );
 }

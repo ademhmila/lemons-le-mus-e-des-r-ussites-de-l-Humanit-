@@ -57,23 +57,22 @@ export function MuseumGallery2D({
   );
 
   return (
-    <section className="@container max-w-6xl mx-auto px-4 sm:px-8 pt-24 pb-24">
-      {/* Hero Header + Restoration Progress Card */}
-      <div className="m3-surface-card p-5 sm:p-7 mb-6 flex flex-col gap-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="m3-label-large mb-1" style={{ color: 'var(--md-sys-color-tertiary)' }}>
-              {dict.brand.name} • {dict.brand.edition}
+    <section className="@container max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-16">
+      {/* Compact Hero + Restoration Progress */}
+      <div className="m3-surface-card p-4 sm:p-6 mb-5 flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="m3-headline-medium m-0 [text-wrap:balance]">{dict.gallery2d.title}</h1>
+            <p className="m3-body-medium opacity-80 mt-1 mb-0 max-w-2xl [text-wrap:pretty]">
+              {dict.gallery2d.subtitle}
             </p>
-            <h1 className="m3-headline-large m-0">{dict.gallery2d.title}</h1>
-            <p className="m3-body-large opacity-80 mt-1 mb-0 max-w-2xl">{dict.gallery2d.subtitle}</p>
           </div>
           <M3Button variant="filled" icon="add" onClick={onOpenPropose}>
             {dict.hud.proposeSuccess}
           </M3Button>
         </div>
 
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2 m3-label-large">
             <span>{dict.hud.memoryCounter}</span>
             <span style={{ color: 'var(--md-sys-color-secondary)' }}>
@@ -100,19 +99,67 @@ export function MuseumGallery2D({
         </div>
       </div>
 
-      {/* Filter & Search Toolbar */}
-      <div className="m3-surface-glass rounded-3xl p-4 mb-6 flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Compact Sticky-Friendly Search & Filter Bar */}
+      <div className="m3-surface-glass rounded-3xl p-3.5 sm:p-4 mb-5 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <input
             type="search"
             aria-label={dict.gallery2d.searchPlaceholder}
             placeholder={dict.gallery2d.searchPlaceholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="m3-input max-w-md flex-1 min-w-[220px]"
+            className="m3-input flex-1 min-w-[200px]"
           />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <M3Chip
+              label={dict.gallery2d.filterAll}
+              selected={statusFilter === 'all'}
+              onClick={() => setStatusFilter('all')}
+            />
+            <M3Chip
+              label={dict.gallery2d.filterRestored}
+              selected={statusFilter === 'restored'}
+              onClick={() => setStatusFilter('restored')}
+            />
+            <M3Chip
+              label={dict.gallery2d.filterFading}
+              selected={statusFilter === 'fading'}
+              onClick={() => setStatusFilter('fading')}
+            />
+            <M3Chip
+              label={dict.gallery2d.filterEphemeral}
+              selected={statusFilter === 'ephemeral'}
+              onClick={() => setStatusFilter('ephemeral')}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <div
+            role="region"
+            aria-label={dict.ui.hallsTitle}
+            tabIndex={0}
+            className="flex items-center gap-2 overflow-x-auto pb-0.5 min-w-0 flex-1"
+            style={{ scrollbarWidth: 'none' }}
+          >
+            <M3Chip
+              label={dict.gallery2d.filterAll}
+              selected={hallFilter === 'all'}
+              onClick={() => setHallFilter('all')}
+              className="whitespace-nowrap shrink-0"
+            />
+            {HALLS.map((h) => (
+              <M3Chip
+                key={h.id}
+                label={h.title[locale].split(',')[0].split('&')[0].trim()}
+                selected={hallFilter === h.id}
+                onClick={() => setHallFilter(h.id)}
+                className="whitespace-nowrap shrink-0"
+              />
+            ))}
+          </div>
           <span
-            className="px-3.5 py-1.5 rounded-full m3-label-medium"
+            className="px-3 py-1 rounded-full m3-label-medium shrink-0"
             style={{
               backgroundColor: 'var(--md-sys-color-surface-container-highest)',
               color: 'var(--md-sys-color-on-surface)',
@@ -120,45 +167,6 @@ export function MuseumGallery2D({
           >
             {filtered.length} {dict.gallery2d.resultsCount}
           </span>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <M3Chip
-            label={dict.gallery2d.filterAll}
-            selected={hallFilter === 'all'}
-            onClick={() => setHallFilter('all')}
-          />
-          {HALLS.map((h) => (
-            <M3Chip
-              key={h.id}
-              label={h.title[locale]}
-              selected={hallFilter === h.id}
-              onClick={() => setHallFilter(h.id)}
-            />
-          ))}
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <M3Chip
-            label={dict.gallery2d.filterAll}
-            selected={statusFilter === 'all'}
-            onClick={() => setStatusFilter('all')}
-          />
-          <M3Chip
-            label={dict.gallery2d.filterRestored}
-            selected={statusFilter === 'restored'}
-            onClick={() => setStatusFilter('restored')}
-          />
-          <M3Chip
-            label={dict.gallery2d.filterFading}
-            selected={statusFilter === 'fading'}
-            onClick={() => setStatusFilter('fading')}
-          />
-          <M3Chip
-            label={dict.gallery2d.filterEphemeral}
-            selected={statusFilter === 'ephemeral'}
-            onClick={() => setStatusFilter('ephemeral')}
-          />
         </div>
       </div>
 

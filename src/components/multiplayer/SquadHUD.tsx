@@ -123,7 +123,7 @@ export function SquadLiveRosterStrip({
 }) {
   const { connectionMode, roomCode, peers } = useSquad();
   const isConnected = connectionMode === 'cloudflare-ws' || connectionMode === 'local-broadcast';
-  if (!isConnected) return null;
+  if (!isConnected || peers.length === 0) return null;
 
   return (
     <div className="pointer-events-auto hidden sm:flex [@media(max-height:500px)]:hidden flex-wrap items-center gap-1.5 m3-surface-glass rounded-full px-3 py-1 w-fit">
@@ -214,7 +214,7 @@ export function SquadTacticalOverlay({
   return (
     <>
       {/* Tactical Comms Trigger + Collapsible Pill Bar */}
-      <div className="pointer-events-none fixed bottom-24 lg:bottom-20 end-3 sm:end-5 z-25 flex flex-col items-end gap-2 [@media(max-height:500px)]:hidden">
+      <div className="pointer-events-none fixed bottom-36 lg:bottom-16 end-3 sm:end-5 z-25 flex flex-col items-end gap-2 [@media(max-height:500px)]:hidden">
         {barExpanded ? (
           <div className="pointer-events-auto m3-surface-glass rounded-3xl p-2 flex flex-wrap justify-end gap-1.5 max-w-[330px]">
             <M3Button

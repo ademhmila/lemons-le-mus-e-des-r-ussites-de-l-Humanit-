@@ -2,15 +2,17 @@
 
 import React, { useEffect, useState } from 'react';
 import type { Dictionary } from '@/i18n/types';
+import { useMuseum } from '@/store/MuseumContext';
 import { M3Icon } from '@/components/m3/M3Icon';
 import { M3Button } from '@/components/m3/M3Button';
 
 /**
- * Displays a crisp Material 3 overlay card whenever a mobile or tablet device opens the site
+ * Displays a crisp Material 3 overlay card whenever a mobile or tablet device opens the 3D scene
  * in portrait orientation, asking the user to rotate to landscape.
- * Automatically disappears the instant the viewport switches to landscape or desktop width.
+ * Automatically hides in 2D gallery mode or the instant the viewport switches to landscape.
  */
 export function RotateDevicePrompt({ dict }: { dict: Dictionary }) {
+  const { viewMode } = useMuseum();
   const [isPortraitDevice, setIsPortraitDevice] = useState(false);
   const [bypassed, setBypassed] = useState(false);
 
@@ -38,7 +40,7 @@ export function RotateDevicePrompt({ dict }: { dict: Dictionary }) {
     };
   }, []);
 
-  if (!isPortraitDevice || bypassed) {
+  if (viewMode === '2d' || !isPortraitDevice || bypassed) {
     return null;
   }
 

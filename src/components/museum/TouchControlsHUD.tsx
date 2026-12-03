@@ -249,7 +249,7 @@ export function TouchControlsHUD({
   return (
     <div
       dir="ltr"
-      className="pointer-events-none fixed inset-x-0 bottom-[78px] sm:bottom-4 [@media(max-height:500px)]:bottom-2.5 sm:ps-[94px] [@media(max-height:500px)]:ps-[76px] z-30 flex items-end justify-between px-3 sm:px-5 lg:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-3.5 sm:bottom-4 [@media(max-height:500px)]:bottom-2.5 sm:ps-[calc(var(--rail-w,0px)+14px)] z-30 flex items-end justify-between px-3 sm:px-5 lg:hidden"
     >
       {swapTouchControls ? (
         <>
