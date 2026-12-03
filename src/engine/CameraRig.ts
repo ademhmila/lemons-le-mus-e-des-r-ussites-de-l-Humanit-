@@ -20,7 +20,11 @@ export class CameraRig {
   public rotate(dx: number, dy: number) {
     if (this.cinematicActive) return;
     this.yaw -= dx * 0.0055;
-    this.pitch = Math.max(0.16, Math.min(0.75, this.pitch + dy * 0.0042));
+    this.pitch = Math.max(0.16, Math.min(0.78, this.pitch + dy * 0.0042));
+  }
+
+  public zoom(deltaY: number) {
+    this.distance = Math.max(3.2, Math.min(8.2, this.distance + deltaY * 0.004));
   }
 
   public resetBehind(playerYaw: number) {
@@ -69,7 +73,16 @@ export class CameraRig {
     playerPos: THREE.Vector3,
     clampCameraFn: (x: number, z: number) => [number, number],
     dt: number,
+    sprinting = false,
   ) {
+    // Smooth FOV sprint kick without changing portrait/landscape base FOV ratio
+    const baseFov = camera.aspect < 0.85 ? 58 : 48;
+    const targetFov = baseFov + (sprinting && !this.cinematicActive ? 5 : 0);
+    if (Math.abs(camera.fov - targetFov) > 0.05) {
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 8);
+      camera.updateProjectionMatrix();
+    }
+
     if (this.cinematicActive) {
       this.currentPos.lerp(this.cinematicPos, Math.min(1, dt * 10));
       this.currentLook.lerp(this.cinematicLook, Math.min(1, dt * 10));

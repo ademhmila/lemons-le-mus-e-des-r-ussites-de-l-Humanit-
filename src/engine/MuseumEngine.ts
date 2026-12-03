@@ -31,6 +31,11 @@ export class MuseumEngine {
   private nearestTarget: InteractableTarget | null = null;
   private lastReportedX = Number.NaN;
   private lastReportedZ = Number.NaN;
+  private velX = 0;
+  private velZ = 0;
+  private playerY = 0;
+  private playerVy = 0;
+  private walkTarget: { x: number; z: number } | null = null;
   private disposed = false;
 
   constructor(
@@ -111,6 +116,20 @@ export class MuseumEngine {
       onLookDelta: (dx, dy) => {
         this.cameraRig.rotate(dx, dy);
       },
+      onZoomDelta: (deltaY) => {
+        this.cameraRig.zoom(deltaY);
+      },
+      onQuickSlot: (slot) => {
+        const presets: Array<[number, number, number]> = [
+          [0, 5.2, Math.PI], // 1: Rotunda
+          [0, -14.5, Math.PI], // 2: Energy & Space (North)
+          [14.5, 0, -Math.PI / 2], // 3: Biotech & Health (East)
+          [0, 22.0, 0], // 4: AI & Quantum Lounge (South)
+          [-14.5, 0, Math.PI / 2], // 5: Education & Robotics (West)
+        ];
+        const p = presets[slot - 1];
+        if (p) this.teleportTo(p[0], p[1], p[2]);
+      },
       onTapCanvas: (clientX, clientY) => {
         this.handleCanvasTap(clientX, clientY);
       },
@@ -176,8 +195,21 @@ export class MuseumEngine {
     if (hits.length > 0) {
       const target = hits[0].object.userData.target as InteractableTarget | undefined;
       if (target) {
+        this.walkTarget = null;
+        this.builder.setWalkTargetIndicator(0, 0, false);
         this.callbacks.onActivateTarget?.(target);
+        return;
       }
+    }
+
+    // Click / Tap-to-Walk on Museum Floor
+    const floorHits = this.raycaster.intersectObjects(this.builder.floorMeshes, false);
+    if (floorHits.length > 0 && !this.explorer.isSeated()) {
+      const pt = floorHits[0].point;
+      const [wx, wz] = this.builder.clampPlayerPosition(pt.x, pt.z);
+      this.walkTarget = { x: wx, z: wz };
+      this.builder.setWalkTargetIndicator(wx, wz, true);
+      soundEngine.playClick();
     }
   }
 
@@ -193,26 +225,72 @@ export class MuseumEngine {
 
     const inputState = this.input.getState();
     const moveMag = Math.hypot(inputState.moveX, inputState.moveZ);
+    const seated = this.explorer.isSeated();
 
-    if (moveMag > 0.03 && !this.explorer.isSeated()) {
+    let desiredVx = 0;
+    let desiredVz = 0;
+
+    if (moveMag > 0.03 && !seated) {
+      // Manual input cancels any active click-to-walk target immediately
+      if (this.walkTarget) {
+        this.walkTarget = null;
+        this.builder.setWalkTargetIndicator(0, 0, false);
+      }
       this.cameraRig.releaseFocus();
-      const speed = inputState.sprint ? 7.4 : 4.8;
+      const maxSpeed = inputState.sprint ? 7.8 : 4.9;
       const forwardX = Math.sin(this.cameraRig.yaw);
       const forwardZ = Math.cos(this.cameraRig.yaw);
       const rightX = -forwardZ;
       const rightZ = forwardX;
 
-      const worldDx = forwardX * -inputState.moveZ + rightX * inputState.moveX;
-      const worldDz = forwardZ * -inputState.moveZ + rightZ * inputState.moveX;
+      desiredVx = (forwardX * -inputState.moveZ + rightX * inputState.moveX) * maxSpeed;
+      desiredVz = (forwardZ * -inputState.moveZ + rightZ * inputState.moveX) * maxSpeed;
+    } else if (this.walkTarget && !seated) {
+      const dx = this.walkTarget.x - this.explorer.group.position.x;
+      const dz = this.walkTarget.z - this.explorer.group.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.35) {
+        this.walkTarget = null;
+        this.builder.setWalkTargetIndicator(0, 0, false);
+      } else {
+        this.cameraRig.releaseFocus();
+        const walkSpeed = Math.min(5.2, Math.max(2.2, dist * 2.4));
+        desiredVx = (dx / dist) * walkSpeed;
+        desiredVz = (dz / dist) * walkSpeed;
+      }
+    }
 
-      const nextX = this.explorer.group.position.x + worldDx * speed * dt;
-      const nextZ = this.explorer.group.position.z + worldDz * speed * dt;
+    if (!seated) {
+      const accelFactor = 1 - Math.exp(-(moveMag > 0.03 || this.walkTarget ? 12 : 9.5) * dt);
+      this.velX += (desiredVx - this.velX) * accelFactor;
+      this.velZ += (desiredVz - this.velZ) * accelFactor;
 
-      const [clampedX, clampedZ] = this.builder.clampPlayerPosition(nextX, nextZ);
-      this.explorer.group.position.set(clampedX, 0, clampedZ);
+      const curSpeed = Math.hypot(this.velX, this.velZ);
+      if (curSpeed > 0.04) {
+        const nextX = this.explorer.group.position.x + this.velX * dt;
+        const nextZ = this.explorer.group.position.z + this.velZ * dt;
+        const resolved = this.builder.resolvePlayerMovement(nextX, nextZ, this.velX, this.velZ);
+        this.explorer.group.position.set(resolved.x, 0, resolved.z);
+        this.velX = resolved.vx;
+        this.velZ = resolved.vz;
+        this.explorer.setTargetYaw(Math.atan2(this.velX, this.velZ));
+      } else {
+        this.velX = 0;
+        this.velZ = 0;
+      }
+    } else {
+      this.velX = 0;
+      this.velZ = 0;
+    }
 
-      const moveYaw = Math.atan2(worldDx, worldDz);
-      this.explorer.setTargetYaw(moveYaw);
+    // Real parabolic vertical jump & gravity physics
+    if (this.playerY > 0 || this.playerVy > 0) {
+      this.playerVy -= 17.5 * dt;
+      this.playerY += this.playerVy * dt;
+      if (this.playerY <= 0) {
+        this.playerY = 0;
+        this.playerVy = 0;
+      }
     }
 
     const px = this.explorer.group.position.x;
@@ -247,13 +325,22 @@ export class MuseumEngine {
       this.callbacks.onPlayerMove?.(px, pz, this.explorer.group.rotation.y);
     }
 
-    this.explorer.update(dt, moveMag, Boolean(nearest), this.motionPaused);
+    const speedRatio = Math.hypot(this.velX, this.velZ) / 4.9;
+    this.explorer.update(
+      dt,
+      speedRatio,
+      Boolean(nearest),
+      this.motionPaused,
+      this.playerY,
+      inputState.sprint && moveMag > 0.03,
+    );
     this.builder.updateAnimations(this.elapsed, dt, this.motionPaused, px, pz);
     this.cameraRig.update(
       this.camera,
       this.explorer.group.position,
       this.builder.clampCameraPosition,
       dt,
+      inputState.sprint && speedRatio > 0.4,
     );
 
     this.renderer.render(this.scene, this.camera);
@@ -279,11 +366,25 @@ export class MuseumEngine {
   }
 
   public triggerJumpWave() {
+    if (this.explorer.isSeated()) return;
+    if (this.playerY <= 0.02) {
+      this.playerVy = 6.2;
+    }
     this.explorer.triggerJumpWave();
     soundEngine.playJump();
   }
 
+  public zoomCamera(deltaY: number) {
+    this.cameraRig.zoom(deltaY);
+  }
+
   public sitInCommandChair() {
+    this.walkTarget = null;
+    this.velX = 0;
+    this.velZ = 0;
+    this.playerY = 0;
+    this.playerVy = 0;
+    this.builder.setWalkTargetIndicator(0, 0, false);
     this.builder.setSeatedMode(true);
     this.explorer.setSeated(true);
     this.explorer.group.position.set(0, 0, 23.6);
@@ -318,6 +419,12 @@ export class MuseumEngine {
     if (this.explorer.isSeated()) {
       this.standUpFromCommandChair();
     }
+    this.walkTarget = null;
+    this.velX = 0;
+    this.velZ = 0;
+    this.playerY = 0;
+    this.playerVy = 0;
+    this.builder.setWalkTargetIndicator(0, 0, false);
     const [cx, cz] = this.builder.clampPlayerPosition(x, z);
     this.cameraRig.releaseFocus();
     this.explorer.group.position.set(cx, 0, cz);

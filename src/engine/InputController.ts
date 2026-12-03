@@ -6,6 +6,8 @@ export interface InputActionCallbacks {
   onToggleMap?: () => void;
   onJumpWave?: () => void;
   onLookDelta?: (dx: number, dy: number) => void;
+  onZoomDelta?: (deltaY: number) => void;
+  onQuickSlot?: (slot: number) => void;
   onTapCanvas?: (clientX: number, clientY: number) => void;
 }
 
@@ -43,6 +45,7 @@ export class InputController {
     canvas.addEventListener('pointermove', this.handlePointerMove);
     canvas.addEventListener('pointerup', this.handlePointerUp);
     canvas.addEventListener('pointercancel', this.handlePointerUp);
+    canvas.addEventListener('wheel', this.handleWheel, { passive: false });
   }
 
   public detach() {
@@ -55,6 +58,7 @@ export class InputController {
       this.canvas.removeEventListener('pointermove', this.handlePointerMove);
       this.canvas.removeEventListener('pointerup', this.handlePointerUp);
       this.canvas.removeEventListener('pointercancel', this.handlePointerUp);
+      this.canvas.removeEventListener('wheel', this.handleWheel);
       this.canvas = null;
     }
     this.keys.clear();
@@ -122,7 +126,15 @@ export class InputController {
     } else if (e.code === 'Space') {
       e.preventDefault();
       this.callbacks.onJumpWave?.();
+    } else if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4' || e.code === 'Digit5') {
+      this.callbacks.onQuickSlot?.(Number(e.code.replace('Digit', '')));
     }
+  };
+
+  private handleWheel = (e: WheelEvent) => {
+    if (this.isTypingOrModalOpen()) return;
+    e.preventDefault();
+    this.callbacks.onZoomDelta?.(e.deltaY);
   };
 
   private handleKeyUp = (e: KeyboardEvent) => {

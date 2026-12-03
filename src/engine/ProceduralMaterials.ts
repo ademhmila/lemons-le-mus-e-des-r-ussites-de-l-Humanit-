@@ -13,14 +13,15 @@ export function createFloorTileTexture(theme: 'dark' | 'light'): THREE.CanvasTex
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  const base = theme === 'dark' ? '#12182b' : '#dfe4f2';
-  const grid = theme === 'dark' ? '#1e2744' : '#c6cde3';
-  const speck = theme === 'dark' ? 'rgba(143, 168, 255, 0.08)' : 'rgba(55, 73, 184, 0.07)';
+  const base = theme === 'dark' ? '#0e1427' : '#e1e7f7';
+  const grid = theme === 'dark' ? '#243158' : '#c0cae4';
+  const nodeGlow = theme === 'dark' ? 'rgba(88, 230, 211, 0.24)' : 'rgba(46, 67, 196, 0.2)';
+  const speck = theme === 'dark' ? 'rgba(143, 168, 255, 0.11)' : 'rgba(55, 73, 184, 0.09)';
 
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle architectural tile seams
+  // Inner architectural bevel & subtle cross seams
   ctx.strokeStyle = grid;
   ctx.lineWidth = 3;
   ctx.strokeRect(1.5, 1.5, size - 3, size - 3);
@@ -31,12 +32,22 @@ export function createFloorTileTexture(theme: 'dark' | 'light'): THREE.CanvasTex
   ctx.lineTo(size, size / 2);
   ctx.stroke();
 
-  // Subtle terrazzo flecks
+  // Micro-grid node accents
+  ctx.fillStyle = nodeGlow;
+  for (const gx of [0, size / 2, size]) {
+    for (const gy of [0, size / 2, size]) {
+      ctx.beginPath();
+      ctx.arc(gx, gy, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Iridescent terrazzo flecks
   ctx.fillStyle = speck;
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 140; i++) {
     const x = ((i * 73) % (size - 16)) + 8;
     const y = ((i * 139) % (size - 16)) + 8;
-    const r = (i % 3) + 1.5;
+    const r = (i % 3) + 1.4;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
@@ -62,31 +73,49 @@ export function createRotundaCompassTexture(theme: 'dark' | 'light'): THREE.Canv
   const cx = size / 2;
   const cy = size / 2;
 
-  const ringColor = theme === 'dark' ? 'rgba(143, 168, 255, 0.35)' : 'rgba(55, 73, 184, 0.32)';
-  const goldColor = theme === 'dark' ? 'rgba(255, 209, 102, 0.55)' : 'rgba(138, 90, 0, 0.45)';
+  const ringColor = theme === 'dark' ? 'rgba(143, 168, 255, 0.45)' : 'rgba(46, 67, 196, 0.36)';
+  const cyanColor = theme === 'dark' ? 'rgba(88, 230, 211, 0.42)' : 'rgba(0, 107, 96, 0.32)';
+  const goldColor = theme === 'dark' ? 'rgba(255, 212, 112, 0.65)' : 'rgba(148, 93, 0, 0.5)';
 
   ctx.strokeStyle = ringColor;
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.arc(cx, cy, 232, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 236, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = cyanColor;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 206, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.strokeStyle = goldColor;
   ctx.lineWidth = 3;
   ctx.setLineDash([16, 10]);
   ctx.beginPath();
-  ctx.arc(cx, cy, 180, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 178, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // 4 cardinal compass ticks
+  // 20th-anniversary degree ticks
+  ctx.strokeStyle = cyanColor;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 20; i++) {
+    const a = (i * Math.PI * 2) / 20;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 195, cy + Math.sin(a) * 195);
+    ctx.lineTo(cx + Math.cos(a) * 212, cy + Math.sin(a) * 212);
+    ctx.stroke();
+  }
+
+  // 4 cardinal compass pointers
   ctx.strokeStyle = goldColor;
   ctx.lineWidth = 5;
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2;
     ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * 145, cy + Math.sin(a) * 145);
-    ctx.lineTo(cx + Math.cos(a) * 240, cy + Math.sin(a) * 240);
+    ctx.moveTo(cx + Math.cos(a) * 138, cy + Math.sin(a) * 138);
+    ctx.lineTo(cx + Math.cos(a) * 244, cy + Math.sin(a) * 244);
     ctx.stroke();
   }
 
