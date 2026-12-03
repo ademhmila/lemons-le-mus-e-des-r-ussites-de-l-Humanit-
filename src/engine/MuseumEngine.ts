@@ -6,7 +6,9 @@ import { ExplorerCharacter } from './ExplorerCharacter';
 import { InputController } from './InputController';
 import { CameraRig } from './CameraRig';
 import { MuseumBuilder } from './MuseumBuilder';
+import { RemoteSquadManager } from './RemoteSquadManager';
 import { soundEngine } from './SoundEngine';
+import type { SquadPlayerState } from '@/multiplayer/types';
 import type { EngineCallbacks, InteractableTarget, QualityTier, ThemeMode } from './types';
 
 export class MuseumEngine {
@@ -16,6 +18,7 @@ export class MuseumEngine {
   private camera: THREE.PerspectiveCamera;
   private builder: MuseumBuilder;
   private explorer: ExplorerCharacter;
+  private remoteSquad: RemoteSquadManager;
   private cameraRig: CameraRig;
   private input: InputController;
   private callbacks: EngineCallbacks;
@@ -31,6 +34,9 @@ export class MuseumEngine {
   private nearestTarget: InteractableTarget | null = null;
   private lastReportedX = Number.NaN;
   private lastReportedZ = Number.NaN;
+  private lastReportedYaw = Number.NaN;
+  private lastReportedY = 0;
+  private lastReportedSeated = false;
   private velX = 0;
   private velZ = 0;
   private playerY = 0;
@@ -100,6 +106,9 @@ export class MuseumEngine {
     this.explorer.group.position.set(0, 0, 5.2);
     this.explorer.setYawInstant(Math.PI);
     this.scene.add(this.explorer.group);
+
+    this.remoteSquad = new RemoteSquadManager();
+    this.scene.add(this.remoteSquad.root);
 
     this.cameraRig = new CameraRig();
     this.cameraRig.yaw = Math.PI;
@@ -316,13 +325,23 @@ export class MuseumEngine {
       this.callbacks.onZoneChange?.(zone);
     }
 
+    const curYaw = this.explorer.group.rotation.y;
+    const curSeated = this.explorer.isSeated();
+    const curSprint = inputState.sprint && moveMag > 0.03;
+
     if (
       Number.isNaN(this.lastReportedX) ||
-      Math.hypot(px - this.lastReportedX, pz - this.lastReportedZ) > 0.25
+      Math.hypot(px - this.lastReportedX, pz - this.lastReportedZ) > 0.14 ||
+      Math.abs(curYaw - this.lastReportedYaw) > 0.18 ||
+      Math.abs(this.playerY - this.lastReportedY) > 0.08 ||
+      curSeated !== this.lastReportedSeated
     ) {
       this.lastReportedX = px;
       this.lastReportedZ = pz;
-      this.callbacks.onPlayerMove?.(px, pz, this.explorer.group.rotation.y);
+      this.lastReportedYaw = curYaw;
+      this.lastReportedY = this.playerY;
+      this.lastReportedSeated = curSeated;
+      this.callbacks.onPlayerMove?.(px, pz, curYaw, this.playerY, curSprint, curSeated);
     }
 
     const speedRatio = Math.hypot(this.velX, this.velZ) / 4.9;
@@ -332,8 +351,9 @@ export class MuseumEngine {
       Boolean(nearest),
       this.motionPaused,
       this.playerY,
-      inputState.sprint && moveMag > 0.03,
+      curSprint,
     );
+    this.remoteSquad.update(dt, this.motionPaused);
     this.builder.updateAnimations(this.elapsed, dt, this.motionPaused, px, pz);
     this.cameraRig.update(
       this.camera,
@@ -470,6 +490,23 @@ export class MuseumEngine {
     this.builder.spawnExhibitPlinth(item, locale, theme, true);
   }
 
+  public setLocalSuitColor(color: string) {
+    this.explorer.setSuitColor(color);
+  }
+
+  public syncRemotePlayers(players: SquadPlayerState[]) {
+    this.remoteSquad.syncPlayers(players);
+  }
+
+  public spawnTacticalPing3D(x: number, z: number, label: string, colorHex: string) {
+    this.remoteSquad.spawnTacticalBeacon(x, z, label, colorHex);
+    soundEngine.playAlert(true);
+  }
+
+  public triggerRemoteEmote(playerId: string) {
+    this.remoteSquad.triggerRemoteEmote(playerId);
+  }
+
   public capturePhotoDataUrl(): string {
     this.renderer.render(this.scene, this.camera);
     return this.renderer.domElement.toDataURL('image/png');
@@ -499,6 +536,7 @@ export class MuseumEngine {
     this.resizeObserver.disconnect();
     this.input.detach();
     this.explorer.dispose();
+    this.remoteSquad.dispose();
     this.builder.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {

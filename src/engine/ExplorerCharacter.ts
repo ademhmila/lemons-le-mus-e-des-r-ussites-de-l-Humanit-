@@ -1,4 +1,10 @@
 import * as THREE from 'three';
+import { createPlayerBadgeTexture } from './ProceduralMaterials';
+
+export interface ExplorerCharacterOptions {
+  suitColor?: string | number;
+  callsign?: string;
+}
 
 /**
  * Articulated stylized 3D explorer character.
@@ -16,7 +22,11 @@ export class ExplorerCharacter {
   private readonly packCore: THREE.Mesh;
   private readonly packHalo: THREE.Mesh;
   private readonly auraRing: THREE.Mesh;
+  private readonly suitMat: THREE.MeshStandardMaterial;
   private readonly thrusterMat: THREE.MeshStandardMaterial;
+  private badgeSprite: THREE.Sprite | null = null;
+  private badgeTexture: THREE.CanvasTexture | null = null;
+  private badgeMaterial: THREE.SpriteMaterial | null = null;
 
   private walkPhase = 0;
   private targetYaw = 0;
@@ -25,14 +35,15 @@ export class ExplorerCharacter {
   private seated = false;
   private disposables: Array<{ dispose: () => void }> = [];
 
-  constructor() {
+  constructor(options?: ExplorerCharacterOptions) {
     this.group.name = 'ExplorerCharacter';
 
-    const suitMat = new THREE.MeshStandardMaterial({
-      color: 0x3b4ec9,
+    this.suitMat = new THREE.MeshStandardMaterial({
+      color: options?.suitColor ?? 0x3b4ec9,
       roughness: 0.36,
       metalness: 0.24,
     });
+    const suitMat = this.suitMat;
     const trimMat = new THREE.MeshStandardMaterial({
       color: 0xf1f4ff,
       roughness: 0.28,
@@ -244,6 +255,31 @@ export class ExplorerCharacter {
 
     this.headGroup.add(headMesh, visorMesh, earL, earR, crest);
     this.bodyPivot.add(this.headGroup);
+
+    if (options?.callsign) {
+      this.setCallsign(options.callsign, typeof options.suitColor === 'string' ? options.suitColor : '#5C9EFF');
+    }
+  }
+
+  public setSuitColor(color: string | number) {
+    this.suitMat.color.set(color);
+  }
+
+  public setCallsign(name: string, accentColor: string) {
+    if (this.badgeTexture) this.badgeTexture.dispose();
+    const tex = createPlayerBadgeTexture(name, accentColor);
+    this.badgeTexture = tex;
+    if (!this.badgeMaterial || !this.badgeSprite) {
+      this.badgeMaterial = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      this.badgeSprite = new THREE.Sprite(this.badgeMaterial);
+      this.badgeSprite.scale.set(1.52, 0.38, 1); // Strict 4:1 ratio
+      this.badgeSprite.position.set(0, 2.15, 0);
+      this.badgeSprite.renderOrder = 10;
+      this.group.add(this.badgeSprite);
+    } else {
+      this.badgeMaterial.map = tex;
+      this.badgeMaterial.needsUpdate = true;
+    }
   }
 
   public setYawInstant(yaw: number) {
@@ -371,6 +407,8 @@ export class ExplorerCharacter {
   }
 
   public dispose() {
+    this.badgeTexture?.dispose();
+    this.badgeMaterial?.dispose();
     for (const d of this.disposables) d.dispose();
   }
 }

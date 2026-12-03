@@ -4,21 +4,33 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { Locale } from '@/i18n/config';
 import { MuseumEngine } from '@/engine/MuseumEngine';
 import type { InteractableTarget } from '@/engine/types';
+import type { SquadPlayerState } from '@/multiplayer/types';
 import { useMuseum } from '@/store/MuseumContext';
 import type { HallId } from '@/data/types';
 import { M3Button } from '@/components/m3/M3Button';
 
 interface MuseumCanvas3DProps {
   locale: Locale;
+  localSuitColor?: string;
+  remotePlayers?: SquadPlayerState[];
   onEngineReady: (engine: MuseumEngine | null) => void;
   onZoneChange: (zone: HallId | 'rotunda') => void;
   onNearestTargetChange: (target: InteractableTarget | null) => void;
   onActivateTarget: (target: InteractableTarget) => void;
-  onPlayerMove?: (x: number, z: number) => void;
+  onPlayerMove?: (
+    x: number,
+    z: number,
+    yaw: number,
+    y?: number,
+    sprinting?: boolean,
+    seated?: boolean,
+  ) => void;
 }
 
 export function MuseumCanvas3D({
   locale,
+  localSuitColor,
+  remotePlayers,
   onEngineReady,
   onZoneChange,
   onNearestTargetChange,
@@ -72,10 +84,17 @@ export function MuseumCanvas3D({
           onZoneChange: (z) => cbRef.current.onZoneChange(z),
           onNearestTargetChange: (t) => cbRef.current.onNearestTargetChange(t),
           onActivateTarget: (t) => cbRef.current.onActivateTarget(t),
-          onPlayerMove: (x, z) => cbRef.current.onPlayerMove?.(x, z),
+          onPlayerMove: (x, z, yaw, y, sprinting, seated) =>
+            cbRef.current.onPlayerMove?.(x, z, yaw, y, sprinting, seated),
         },
       });
       engineRef.current = engine;
+      if (localSuitColor) {
+        engine.setLocalSuitColor(localSuitColor);
+      }
+      if (remotePlayers && remotePlayers.length > 0) {
+        engine.syncRemotePlayers(remotePlayers);
+      }
       onEngineReady(engine);
     } catch (err) {
       setWebglError(err instanceof Error ? err.message : 'WebGL unavailable');
@@ -110,6 +129,18 @@ export function MuseumCanvas3D({
       eng.triggerMemoryRestoreFX(id, restoredIds.length);
     }
   }, [restoredIds]);
+
+  useEffect(() => {
+    if (localSuitColor) {
+      engineRef.current?.setLocalSuitColor(localSuitColor);
+    }
+  }, [localSuitColor]);
+
+  useEffect(() => {
+    if (remotePlayers) {
+      engineRef.current?.syncRemotePlayers(remotePlayers);
+    }
+  }, [remotePlayers]);
 
   if (webglError) {
     const fallbackText =

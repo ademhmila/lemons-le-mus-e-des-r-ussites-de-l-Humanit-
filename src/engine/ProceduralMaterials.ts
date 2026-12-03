@@ -347,3 +347,43 @@ function drawGiantTVCanvas(
   ctx.font = `700 28px ${fontStack}`;
   ctx.fillText(sitPrompt, w / 2, 438, w - 100);
 }
+
+/**
+ * Generates a crisp 4:1 (512x128) floating nameplate badge for remote Co-Op explorers
+ * or 3D tactical beacon callouts — guaranteed zero stretching when mapped onto 4:1 planes/sprites.
+ */
+export function createPlayerBadgeTexture(label: string, accentColor: string): THREE.CanvasTexture {
+  const w = 512;
+  const h = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.fillStyle = 'rgba(10, 14, 30, 0.86)';
+  ctx.beginPath();
+  ctx.roundRect(14, 18, w - 28, h - 36, 46);
+  ctx.fill();
+
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+
+  ctx.fillStyle = accentColor;
+  ctx.beginPath();
+  ctx.arc(54, h / 2, 13, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#f2f5ff';
+  ctx.font = '700 40px "Plus Jakarta Sans", "IBM Plex Sans Arabic", "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, w / 2 + 14, h / 2 + 2, w - 120);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}

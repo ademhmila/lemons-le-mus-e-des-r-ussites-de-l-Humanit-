@@ -52,5 +52,12 @@ export interface EngineCallbacks {
   onZoneChange?: (zone: HallId | 'rotunda') => void;
   onNearestTargetChange?: (target: InteractableTarget | null) => void;
   onActivateTarget?: (target: InteractableTarget) => void;
-  onPlayerMove?: (x: number, z: number, yaw: number) => void;
+  onPlayerMove?: (
+    x: number,
+    z: number,
+    yaw: number,
+    y?: number,
+    sprinting?: boolean,
+    seated?: boolean,
+  ) => void;
 }
