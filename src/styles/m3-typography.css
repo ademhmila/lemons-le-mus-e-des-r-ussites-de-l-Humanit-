@@ -5,6 +5,19 @@ body {
   background-color: var(--md-sys-color-surface);
   font-size: calc(1rem * var(--a11y-font-scale));
   line-height: 1.5;
+  overflow-wrap: break-word;
+}
+
+:where(a, code) {
+  overflow-wrap: anywhere;
+}
+
+:where(h1, h2, h3, .m3-display-large, .m3-display-medium, .m3-headline-large, .m3-headline-medium) {
+  text-wrap: balance;
+}
+
+:where(p, li) {
+  text-wrap: pretty;
 }
 
 [dir='rtl'] body,

@@ -39,19 +39,45 @@
 @layer components {
 /* M3 Surface & State Layers */
 .m3-surface-card {
-  background-color: var(--md-sys-color-surface-container);
+  background: linear-gradient(
+    to bottom var(--in-oklab),
+    color-mix(in oklab, var(--md-sys-color-surface-container-high) 45%, var(--md-sys-color-surface-container)),
+    var(--md-sys-color-surface-container)
+  );
   color: var(--md-sys-color-on-surface);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border: 1px solid color-mix(in oklab, var(--md-sys-color-outline-variant) 85%, var(--md-sys-color-primary));
   border-radius: var(--md-sys-shape-corner-large);
-  box-shadow: 0 4px 18px color-mix(in srgb, var(--md-sys-color-scrim) 24%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--md-sys-color-on-surface) 9%, transparent),
+    0 4px 16px color-mix(in oklab, var(--md-sys-color-scrim) 24%, transparent),
+    0 1px 3px color-mix(in oklab, var(--md-sys-color-scrim) 16%, transparent);
+}
+
+.m3-card-interactive {
+  transition:
+    transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+    box-shadow var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.m3-card-interactive:hover,
+.m3-card-interactive:focus-within {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--md-sys-color-primary) 55%, var(--md-sys-color-outline-variant));
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--md-sys-color-primary) 22%, transparent),
+    0 10px 28px color-mix(in oklab, var(--md-sys-color-scrim) 34%, transparent),
+    0 0 18px var(--chronos-glow-primary);
 }
 
 .m3-surface-glass {
-  background-color: color-mix(in srgb, var(--md-sys-color-surface-container) 84%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 72%, transparent);
-  box-shadow: 0 6px 24px color-mix(in srgb, var(--md-sys-color-scrim) 28%, transparent);
+  background-color: color-mix(in oklab, var(--md-sys-color-surface-container) 82%, transparent);
+  backdrop-filter: blur(16px) saturate(1.18);
+  -webkit-backdrop-filter: blur(16px) saturate(1.18);
+  border: 1px solid color-mix(in oklab, var(--md-sys-color-outline-variant) 75%, var(--md-sys-color-primary) 25%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--md-sys-color-on-surface) 10%, transparent),
+    0 8px 26px color-mix(in oklab, var(--md-sys-color-scrim) 32%, transparent);
 }
 
 .m3-btn {
@@ -312,9 +338,84 @@ dialog.m3-popover-panel:is(:popover-open, .\:popover-open, [open]) {
     inline-size: 86px;
     flex-shrink: 0;
     border-inline-end: 1px solid var(--md-sys-color-outline-variant);
-    padding-block: 16px;
-    padding-inline: 8px;
+    padding-block: max(14px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-bottom, 0px));
+    padding-inline: max(8px, env(safe-area-inset-left, 0px)) 8px;
   }
+}
+
+/* Compact Landscape Rail on Phones/Small Tablets (height <= 500px) */
+@media (min-width: 600px) and (max-height: 500px) {
+  .m3-nav-rail {
+    inline-size: 76px;
+    padding-block: 6px;
+    padding-inline: 4px;
+    overflow-y: auto;
+  }
+  .m3-nav-rail-brand {
+    display: none !important;
+  }
+  .m3-nav-rail-list {
+    gap: 2px !important;
+  }
+  .m3-nav-rail-link {
+    min-block-size: 38px !important;
+    padding-block: 2px !important;
+    gap: 2px !important;
+  }
+  .m3-nav-rail-pill {
+    block-size: 22px !important;
+    inline-size: 40px !important;
+  }
+  .m3-nav-rail-footer {
+    gap: 4px !important;
+  }
+}
+
+/* Mobile & Tablet Portrait Rotate-Device Prompt Overlay */
+.m3-rotate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(20px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px))
+    max(20px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+  background: radial-gradient(
+    circle at 50% 35%,
+    color-mix(in oklab, var(--md-sys-color-primary-container) 55%, var(--md-sys-color-scrim)),
+    color-mix(in oklab, var(--md-sys-color-scrim) 92%, transparent)
+  );
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+@media (orientation: landscape), (min-width: 1025px) {
+  .m3-rotate-overlay {
+    display: none !important;
+  }
+}
+
+@keyframes chronos-rotate-device {
+  0%, 15% {
+    transform: rotate(0deg);
+  }
+  45%, 70% {
+    transform: rotate(-90deg);
+  }
+  90%, 100% {
+    transform: rotate(0deg);
+  }
+}
+
+.m3-rotate-device-anim {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: chronos-rotate-device 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+}
+
+:root[data-motion='paused'] .m3-rotate-device-anim {
+  animation: none !important;
 }
 
 /* Ambient Pulse Opt-in (Respects Reduced Motion) */
