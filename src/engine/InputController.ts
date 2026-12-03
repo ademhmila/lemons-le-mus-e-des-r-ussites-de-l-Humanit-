@@ -4,6 +4,7 @@ export interface InputActionCallbacks {
   onInteract?: () => void;
   onToggleTour?: () => void;
   onToggleMap?: () => void;
+  onJumpWave?: () => void;
   onLookDelta?: (dx: number, dy: number) => void;
   onTapCanvas?: (clientX: number, clientY: number) => void;
 }
@@ -118,6 +119,9 @@ export class InputController {
       this.callbacks.onToggleTour?.();
     } else if (e.code === 'KeyM') {
       this.callbacks.onToggleMap?.();
+    } else if (e.code === 'Space') {
+      e.preventDefault();
+      this.callbacks.onJumpWave?.();
     }
   };
 

@@ -184,3 +184,137 @@ function drawSignCanvas(
     ctx.fillText(subtitle, w / 2, 188, w - 110);
   }
 }
+
+/**
+ * Giant 2:1 (1024x512) TV Dashboard texture matching PlaneGeometry(5.6, 2.8)
+ * in the South Hall Quantum & Agentic AI Command Lounge.
+ */
+export function createGiantTVTexture(
+  locale: Locale,
+  theme: 'dark' | 'light',
+  headline: string,
+  creditsText: string,
+  quantumPct: number,
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+  drawGiantTVCanvas(ctx, 1024, 512, locale, theme, headline, creditsText, quantumPct);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+export function updateGiantTVTexture(
+  tex: THREE.CanvasTexture,
+  locale: Locale,
+  theme: 'dark' | 'light',
+  headline: string,
+  creditsText: string,
+  quantumPct: number,
+) {
+  const canvas = tex.image as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  drawGiantTVCanvas(ctx, canvas.width, canvas.height, locale, theme, headline, creditsText, quantumPct);
+  tex.needsUpdate = true;
+}
+
+function drawGiantTVCanvas(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  locale: Locale,
+  theme: 'dark' | 'light',
+  headline: string,
+  creditsText: string,
+  quantumPct: number,
+) {
+  const grad = ctx.createLinearGradient(0, 0, w, h);
+  if (theme === 'dark') {
+    grad.addColorStop(0, '#091026');
+    grad.addColorStop(1, '#111b3d');
+  } else {
+    grad.addColorStop(0, '#eef2ff');
+    grad.addColorStop(1, '#dce4fc');
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = '#5c9eff';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(12, 12, w - 24, h - 24);
+
+  const fontStack =
+    locale === 'ar'
+      ? '"IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif'
+      : '"Plus Jakarta Sans", "Segoe UI", Roboto, sans-serif';
+  ctx.direction = locale === 'ar' ? 'rtl' : 'ltr';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const headerText =
+    locale === 'ar'
+      ? 'مركز القيادة الشخصي • الوكيل الذكي والكمومي 2046'
+      : locale === 'en'
+        ? 'PERSONAL COMMAND TV • AGENTIC AI & QUANTUM 2046'
+        : 'ÉCRAN GÉANT • IA AGENTIQUE & QUANTIQUE 2046';
+
+  ctx.fillStyle = '#53dbc9';
+  ctx.font = `700 32px ${fontStack}`;
+  ctx.fillText(headerText, w / 2, 72, w - 90);
+
+  // Metric cards
+  const fg = theme === 'dark' ? '#eef2ff' : '#11162b';
+  const cardBg = theme === 'dark' ? 'rgba(30, 42, 84, 0.85)' : 'rgba(255, 255, 255, 0.88)';
+
+  ctx.fillStyle = cardBg;
+  ctx.beginPath();
+  ctx.roundRect(54, 120, 440, 140, 22);
+  ctx.roundRect(530, 120, 440, 140, 22);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffd166';
+  ctx.font = `700 44px ${fontStack}`;
+  ctx.fillText(creditsText, 274, 178, 400);
+  ctx.fillStyle = '#7c9eff';
+  ctx.fillText(`${quantumPct}% • 4096 Qubits`, 750, 178, 400);
+
+  ctx.fillStyle = fg;
+  ctx.font = `500 24px ${fontStack}`;
+  ctx.fillText(
+    locale === 'ar' ? 'الرصيد المدار آلياً' : locale === 'en' ? 'Auto-Managed Capital' : 'Capital géré par IA',
+    274,
+    230,
+    400,
+  );
+  ctx.fillText(
+    locale === 'ar' ? 'المحاكاة الكمومية للأدوية' : locale === 'en' ? 'Quantum Drug R&D' : 'Calcul Quantique R&D',
+    750,
+    230,
+    400,
+  );
+
+  // News ticker strip
+  ctx.fillStyle = theme === 'dark' ? 'rgba(12, 18, 38, 0.92)' : 'rgba(232, 237, 252, 0.96)';
+  ctx.beginPath();
+  ctx.roundRect(54, 290, w - 108, 92, 18);
+  ctx.fill();
+
+  ctx.fillStyle = fg;
+  ctx.font = `600 27px ${fontStack}`;
+  ctx.fillText(headline, w / 2, 336, w - 140);
+
+  // Sit prompt
+  const sitPrompt =
+    locale === 'ar'
+      ? 'اجلس على الكرسي واضغط [E] أو انقر لفتح لوحة التحكم الكاملة'
+      : locale === 'en'
+        ? 'Sit on the Chair & press [E] or tap to open Full Command Center'
+        : 'Asseyez-vous & appuyez sur [E] ou touchez pour ouvrir le Centre IA';
+  ctx.fillStyle = '#ffd166';
+  ctx.font = `700 28px ${fontStack}`;
+  ctx.fillText(sitPrompt, w / 2, 438, w - 100);
+}

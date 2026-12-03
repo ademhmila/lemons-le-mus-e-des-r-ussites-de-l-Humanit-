@@ -24,6 +24,20 @@ export type InteractableTarget =
       label: string;
       accentColor: string;
       position: [number, number, number];
+    }
+  | {
+      kind: 'monolith-oracle';
+      id: 'monolith-oracle';
+      label: string;
+      accentColor: string;
+      position: [number, number, number];
+    }
+  | {
+      kind: 'command-chair';
+      id: 'command-chair';
+      label: string;
+      accentColor: string;
+      position: [number, number, number];
     };
 
 export interface InputState {

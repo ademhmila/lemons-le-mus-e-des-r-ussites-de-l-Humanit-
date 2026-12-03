@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import type { ExhibitItem, HallId } from '@/data/types';
+import { FUTURE_EXHIBITS } from '@/data/exhibits';
 import type { Locale } from '@/i18n/config';
 import { ExplorerCharacter } from './ExplorerCharacter';
 import { InputController } from './InputController';
 import { CameraRig } from './CameraRig';
 import { MuseumBuilder } from './MuseumBuilder';
+import { soundEngine } from './SoundEngine';
 import type { EngineCallbacks, InteractableTarget, QualityTier, ThemeMode } from './types';
 
 export class MuseumEngine {
@@ -53,6 +55,7 @@ export class MuseumEngine {
     this.renderer = new THREE.WebGLRenderer({
       antialias: options.quality !== 'eco',
       powerPreference: 'high-performance',
+      preserveDrawingBuffer: true,
     });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
@@ -81,12 +84,14 @@ export class MuseumEngine {
     for (const id of options.restoredIds) {
       this.builder.setExhibitRestored(id, false);
     }
+    this.builder.setRestoredProgress(
+      FUTURE_EXHIBITS.length > 0 ? options.restoredIds.length / FUTURE_EXHIBITS.length : 0,
+    );
     for (const eph of options.ephemeralExhibits) {
       this.builder.spawnExhibitPlinth(eph, options.locale, options.theme, true);
     }
 
     this.explorer = new ExplorerCharacter();
-    // Spawn cleanly south of Central Monolith facing north (-Z) toward the monolith & North Hall
     this.explorer.group.position.set(0, 0, 5.2);
     this.explorer.setYawInstant(Math.PI);
     this.scene.add(this.explorer.group);
@@ -99,6 +104,9 @@ export class MuseumEngine {
         if (this.nearestTarget) {
           this.callbacks.onActivateTarget?.(this.nearestTarget);
         }
+      },
+      onJumpWave: () => {
+        this.triggerJumpWave();
       },
       onLookDelta: (dx, dy) => {
         this.cameraRig.rotate(dx, dy);
@@ -186,10 +194,9 @@ export class MuseumEngine {
     const inputState = this.input.getState();
     const moveMag = Math.hypot(inputState.moveX, inputState.moveZ);
 
-    if (moveMag > 0.03) {
+    if (moveMag > 0.03 && !this.explorer.isSeated()) {
       this.cameraRig.releaseFocus();
       const speed = inputState.sprint ? 7.4 : 4.8;
-      // Compute movement relative to camera yaw so Forward always moves away from camera!
       const forwardX = Math.sin(this.cameraRig.yaw);
       const forwardZ = Math.cos(this.cameraRig.yaw);
       const rightX = -forwardZ;
@@ -241,7 +248,7 @@ export class MuseumEngine {
     }
 
     this.explorer.update(dt, moveMag, Boolean(nearest), this.motionPaused);
-    this.builder.updateAnimations(this.elapsed, dt, this.motionPaused);
+    this.builder.updateAnimations(this.elapsed, dt, this.motionPaused, px, pz);
     this.cameraRig.update(
       this.camera,
       this.explorer.group.position,
@@ -252,7 +259,7 @@ export class MuseumEngine {
     this.renderer.render(this.scene, this.camera);
   };
 
-  // Public Control APIs for HUD, Tour, and Accessibility
+  // Public Control APIs
   public setTouchMove(x: number, z: number) {
     this.input.setTouchMove(x, z);
   }
@@ -271,17 +278,56 @@ export class MuseumEngine {
     }
   }
 
+  public triggerJumpWave() {
+    this.explorer.triggerJumpWave();
+    soundEngine.playJump();
+  }
+
+  public sitInCommandChair() {
+    this.builder.setSeatedMode(true);
+    this.explorer.setSeated(true);
+    this.explorer.group.position.set(0, 0, 23.6);
+    this.explorer.setYawInstant(0);
+    // Focus camera right behind seated character looking at the Giant 3D TV!
+    this.cameraRig.focusOn(
+      new THREE.Vector3(0, 2.35, 20.4),
+      new THREE.Vector3(0, 2.6, 27.1),
+      this.motionPaused ? 0 : 700,
+    );
+    soundEngine.playTeleport();
+  }
+
+  public standUpFromCommandChair() {
+    this.explorer.setSeated(false);
+    this.builder.setSeatedMode(false);
+    this.explorer.group.position.set(0, 0, 22.0);
+    this.cameraRig.releaseFocus();
+  }
+
+  public updateTVScreen(
+    locale: Locale,
+    theme: ThemeMode,
+    headline: string,
+    creditsText: string,
+    quantumPct: number,
+  ) {
+    this.builder.updateTVScreen(locale, theme, headline, creditsText, quantumPct);
+  }
+
   public teleportTo(x: number, z: number, yaw = Math.PI) {
+    if (this.explorer.isSeated()) {
+      this.standUpFromCommandChair();
+    }
     const [cx, cz] = this.builder.clampPlayerPosition(x, z);
     this.cameraRig.releaseFocus();
     this.explorer.group.position.set(cx, 0, cz);
     this.explorer.setYawInstant(yaw);
     this.cameraRig.yaw = yaw;
+    soundEngine.playTeleport();
   }
 
   public focusExhibit(pos: [number, number, number], durationMs = 700) {
     const targetLook = new THREE.Vector3(pos[0], 1.65, pos[2]);
-    // Step camera radially toward Rotunda/corridor center for clear framing
     const toCenter = new THREE.Vector3(-pos[0], 0, -pos[2]);
     if (toCenter.lengthSq() < 0.01) toCenter.set(0, 0, 1);
     toCenter.normalize();
@@ -297,12 +343,29 @@ export class MuseumEngine {
     this.cameraRig.releaseFocus();
   }
 
-  public triggerMemoryRestoreFX(exhibitId: string) {
+  public triggerMemoryRestoreFX(exhibitId: string, restoredCount?: number) {
     this.builder.setExhibitRestored(exhibitId, !this.motionPaused);
+    if (typeof restoredCount === 'number' && FUTURE_EXHIBITS.length > 0) {
+      this.builder.setRestoredProgress(restoredCount / FUTURE_EXHIBITS.length);
+    }
+  }
+
+  public triggerAnniversaryBurst() {
+    this.builder.triggerAnniversaryBurst();
+    soundEngine.playCelebration();
+  }
+
+  public setTimeWarpYear(year: number) {
+    this.builder.setTimeWarpYear(year);
   }
 
   public spawnEphemeralExhibit(item: ExhibitItem, locale: Locale, theme: ThemeMode) {
     this.builder.spawnExhibitPlinth(item, locale, theme, true);
+  }
+
+  public capturePhotoDataUrl(): string {
+    this.renderer.render(this.scene, this.camera);
+    return this.renderer.domElement.toDataURL('image/png');
   }
 
   public setMotionPaused(paused: boolean) {

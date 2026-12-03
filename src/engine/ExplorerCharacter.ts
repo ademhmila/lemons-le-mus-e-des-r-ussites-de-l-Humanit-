@@ -18,6 +18,8 @@ export class ExplorerCharacter {
   private walkPhase = 0;
   private targetYaw = 0;
   private currentYaw = 0;
+  private jumpTimer = 0;
+  private seated = false;
   private disposables: Array<{ dispose: () => void }> = [];
 
   constructor() {
@@ -168,6 +170,22 @@ export class ExplorerCharacter {
     this.group.rotation.y = yaw;
   }
 
+  public triggerJumpWave() {
+    if (this.seated) return;
+    this.jumpTimer = 0.72;
+  }
+
+  public setSeated(seated: boolean) {
+    this.seated = seated;
+    if (seated) {
+      this.jumpTimer = 0;
+    }
+  }
+
+  public isSeated() {
+    return this.seated;
+  }
+
   public update(dt: number, speedRatio: number, isNearInteractable: boolean, motionPaused: boolean) {
     // Smooth shortest-angle yaw rotation
     const diff = Math.atan2(
@@ -177,11 +195,34 @@ export class ExplorerCharacter {
     this.currentYaw += diff * Math.min(1, dt * 12);
     this.group.rotation.y = this.currentYaw;
 
+    if (this.seated) {
+      this.bodyPivot.position.y = -0.22;
+      this.leftLegPivot.rotation.x = -1.42;
+      this.rightLegPivot.rotation.x = -1.42;
+      this.leftArmPivot.rotation.x = -0.58;
+      this.rightArmPivot.rotation.x = -0.58;
+      this.rightArmPivot.rotation.z = 0;
+      if (!motionPaused) {
+        this.packCore.rotation.y += dt * 1.6;
+      }
+      return;
+    }
+
+    let jumpOffset = 0;
+    let waveZ = 0;
+    if (this.jumpTimer > 0 && !motionPaused) {
+      this.jumpTimer = Math.max(0, this.jumpTimer - dt);
+      const p = 1 - this.jumpTimer / 0.72;
+      jumpOffset = Math.sin(p * Math.PI) * 0.68;
+      waveZ = Math.sin(p * Math.PI * 3) * 0.32;
+    }
+
     if (motionPaused) {
       this.leftLegPivot.rotation.x = 0;
       this.rightLegPivot.rotation.x = 0;
       this.leftArmPivot.rotation.x = 0;
       this.rightArmPivot.rotation.x = isNearInteractable ? -0.65 : 0;
+      this.rightArmPivot.rotation.z = 0;
       this.bodyPivot.position.y = 0;
       return;
     }
@@ -192,8 +233,9 @@ export class ExplorerCharacter {
       this.leftLegPivot.rotation.x = swing;
       this.rightLegPivot.rotation.x = -swing;
       this.leftArmPivot.rotation.x = -swing * 0.85;
-      this.rightArmPivot.rotation.x = isNearInteractable ? -0.75 : swing * 0.85;
-      this.bodyPivot.position.y = Math.abs(Math.sin(this.walkPhase)) * 0.045;
+      this.rightArmPivot.rotation.x = this.jumpTimer > 0 ? -2.3 : isNearInteractable ? -0.75 : swing * 0.85;
+      this.rightArmPivot.rotation.z = waveZ;
+      this.bodyPivot.position.y = Math.abs(Math.sin(this.walkPhase)) * 0.045 + jumpOffset;
       this.headGroup.rotation.y = 0;
     } else {
       // Idle breathing & subtle settle
@@ -202,9 +244,10 @@ export class ExplorerCharacter {
       this.leftLegPivot.rotation.x += (0 - this.leftLegPivot.rotation.x) * damp;
       this.rightLegPivot.rotation.x += (0 - this.rightLegPivot.rotation.x) * damp;
       this.leftArmPivot.rotation.x += (0 - this.leftArmPivot.rotation.x) * damp;
-      const targetRightArm = isNearInteractable ? -0.78 : Math.sin(this.walkPhase) * 0.04;
+      const targetRightArm = this.jumpTimer > 0 ? -2.45 : isNearInteractable ? -0.78 : Math.sin(this.walkPhase) * 0.04;
       this.rightArmPivot.rotation.x += (targetRightArm - this.rightArmPivot.rotation.x) * damp;
-      this.bodyPivot.position.y = Math.sin(this.walkPhase) * 0.015;
+      this.rightArmPivot.rotation.z = waveZ;
+      this.bodyPivot.position.y = Math.sin(this.walkPhase) * 0.015 + jumpOffset;
     }
 
     this.packCore.rotation.y += dt * 1.6;
