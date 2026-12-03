@@ -9,6 +9,8 @@ import { EXHIBITS, FUTURE_EXHIBITS } from '@/data/exhibits';
 import { getHallById } from '@/data/halls';
 import type { MuseumEngine } from '@/engine/MuseumEngine';
 import type { InteractableTarget } from '@/engine/types';
+import { createInitialLifeSimState, type LifeSimState } from '@/engine/AgenticLifeSimulator';
+import { soundEngine } from '@/engine/SoundEngine';
 import { useMuseum } from '@/store/MuseumContext';
 import { M3Button } from '@/components/m3/M3Button';
 import { LocaleSwitcher } from '@/components/common/LocaleSwitcher';
@@ -21,6 +23,9 @@ import { GuidedTourBar } from './GuidedTourBar';
 import { EphemeralSubmitDialog } from './EphemeralSubmitDialog';
 import { MiniMapDialog } from './MiniMapDialog';
 import { MuseumGallery2D } from './MuseumGallery2D';
+import { AgenticCommandCenter } from './AgenticCommandCenter';
+import { OracleDialog } from './OracleDialog';
+import { PassportDialog } from './PassportDialog';
 
 export function MuseumExperience({
   locale,
@@ -53,8 +58,20 @@ export function MuseumExperience({
   const [selectedExhibit, setSelectedExhibit] = useState<ExhibitItem | null>(null);
   const [ephemeralOpen, setEphemeralOpen] = useState(false);
   const [minimapOpen, setMinimapOpen] = useState(false);
+  const [oracleOpen, setOracleOpen] = useState(false);
+  const [passportOpen, setPassportOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [timeWarpYear, setTimeWarpYear] = useState(2046);
+  const [simState, setSimState] = useState<LifeSimState>(() => createInitialLifeSimState());
   const [playerPos, setPlayerPos] = useState({ x: 0, z: 5.2 });
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    announce(msg);
+    window.setTimeout(() => setToastMsg(null), 3600);
+  }, [announce]);
 
   useEffect(() => {
     try {
@@ -66,6 +83,7 @@ export function MuseumExperience({
   }, []);
 
   const handleDismissIntro = () => {
+    soundEngine.playClick();
     setShowIntro(false);
     try {
       sessionStorage.setItem('chronos2046_intro_seen', '1');
@@ -73,6 +91,17 @@ export function MuseumExperience({
       // Ignore
     }
   };
+
+  // Sync live Agentic AI telemetry onto the Giant 3D TV screen
+  useEffect(() => {
+    engineRef.current?.updateTVScreen(
+      locale,
+      theme,
+      simState.activeNews.headline[locale],
+      `${simState.credits.toLocaleString()} CR`,
+      simState.quantumJob.progress,
+    );
+  }, [locale, theme, simState]);
 
   const tourExhibits = useMemo(() => EXHIBITS, []);
 
@@ -91,15 +120,28 @@ export function MuseumExperience({
   const handleActivateTarget = useCallback(
     (target: InteractableTarget) => {
       if (target.kind === 'portal') {
+        soundEngine.playTeleport();
         router.push(`/${locale}/defis/${target.slug}`);
         return;
       }
       if (target.kind === 'ephemeral-kiosk') {
+        soundEngine.playClick();
         setEphemeralOpen(true);
+        return;
+      }
+      if (target.kind === 'monolith-oracle') {
+        soundEngine.playClick();
+        setOracleOpen(true);
+        return;
+      }
+      if (target.kind === 'command-chair') {
+        engineRef.current?.sitInCommandChair();
+        setCommandOpen(true);
         return;
       }
       const found = [...EXHIBITS, ...ephemeralExhibits].find((e) => e.id === target.id);
       if (found) {
+        soundEngine.playClick();
         setSelectedExhibit(found);
         engineRef.current?.focusExhibit(found.position);
       }
@@ -114,7 +156,6 @@ export function MuseumExperience({
       const toCenter = Math.hypot(item.position[0], item.position[2]) || 1;
       const nx = item.position[0] / toCenter;
       const nz = item.position[2] / toCenter;
-      // Place explorer slightly toward Rotunda from pedestal
       engineRef.current.teleportTo(
         item.position[0] - nx * 2.4,
         item.position[2] - nz * 2.4,
@@ -136,7 +177,6 @@ export function MuseumExperience({
     }
   }, [tourActive, setTourActive, setTourIndex, focusTourStop]);
 
-  // Global keyboard shortcuts for Guided Tour (G) and MiniMap (M)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const active = document.activeElement;
@@ -166,6 +206,13 @@ export function MuseumExperience({
       ? 'var(--md-sys-color-primary)'
       : getHallById(activeHallId)?.color ?? 'var(--md-sys-color-primary)';
 
+  const handleSpawnCustomExhibit = (item: ExhibitItem) => {
+    addEphemeralExhibit(item);
+    engineRef.current?.spawnEphemeralExhibit(item, locale, theme);
+    soundEngine.playRestoreChord();
+    showToast(dict.ephemeral.createdToast);
+  };
+
   return (
     <div className="relative w-full min-h-[calc(100dvh-74px)] sm:min-h-dvh overflow-hidden">
       {showIntro ? (
@@ -178,31 +225,79 @@ export function MuseumExperience({
 
       {/* Top Floating Material 3 HUD */}
       <header className="pointer-events-none fixed top-3 inset-x-3 sm:ps-[102px] sm:pe-4 z-30 flex flex-wrap items-center justify-between gap-2">
-        <div className="pointer-events-auto m3-surface-glass rounded-full px-4 py-2 flex items-center gap-3">
-          <span
-            className="w-3 h-3 rounded-full shrink-0"
-            style={{ backgroundColor: currentHallColor }}
-            aria-hidden="true"
-          />
-          <div className="leading-tight">
-            <p className="m3-label-medium opacity-75 m-0">{dict.brand.name}</p>
-            <p className="m3-title-medium m-0">{currentZoneName}</p>
+        <div className="pointer-events-auto flex flex-col gap-1.5">
+          <div className="m3-surface-glass rounded-full px-4 py-2 flex items-center gap-3">
+            <span
+              className="w-3 h-3 rounded-full shrink-0"
+              style={{ backgroundColor: currentHallColor }}
+              aria-hidden="true"
+            />
+            <div className="leading-tight">
+              <p className="m3-label-medium opacity-75 m-0">{dict.brand.name}</p>
+              <p className="m3-title-medium m-0">{currentZoneName}</p>
+            </div>
+            <span
+              className="px-2.5 py-0.5 rounded-full m3-label-medium"
+              style={{
+                backgroundColor: 'var(--md-sys-color-tertiary-container)',
+                color: 'var(--md-sys-color-on-tertiary-container)',
+              }}
+            >
+              {restoredIds.length}/{FUTURE_EXHIBITS.length}
+            </span>
           </div>
-          <span
-            className="px-2.5 py-0.5 rounded-full m3-label-medium"
-            style={{
-              backgroundColor: 'var(--md-sys-color-tertiary-container)',
-              color: 'var(--md-sys-color-on-tertiary-container)',
-            }}
-          >
-            {restoredIds.length}/{FUTURE_EXHIBITS.length}
-          </span>
+
+          {/* Desktop/Tablet Live Time-Warp Slider (2006 - 2046) */}
+          {viewMode === '3d' ? (
+            <div className="hidden md:flex items-center gap-2.5 m3-surface-glass rounded-full px-3.5 py-1.5 w-fit">
+              <label htmlFor="time-warp-range" className="m3-label-medium opacity-85">
+                {dict.hud.timeWarp}: <strong style={{ color: 'var(--md-sys-color-tertiary)' }}>{timeWarpYear}</strong>
+              </label>
+              <input
+                id="time-warp-range"
+                type="range"
+                min={2006}
+                max={2046}
+                value={timeWarpYear}
+                onChange={(e) => {
+                  const y = Number(e.target.value);
+                  setTimeWarpYear(y);
+                  engineRef.current?.setTimeWarpYear(y);
+                }}
+                className="w-28 cursor-pointer"
+              />
+            </div>
+          ) : null}
         </div>
 
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
           <div className="sm:hidden">
             <LocaleSwitcher currentLocale={locale} />
           </div>
+
+          <M3Button
+            variant="elevated"
+            icon={soundEnabled ? 'volume' : 'volume_off'}
+            aria-label={soundEnabled ? dict.hud.soundOn : dict.hud.soundOff}
+            aria-pressed={soundEnabled}
+            onClick={() => {
+              const next = !soundEnabled;
+              setSoundEnabled(next);
+              soundEngine.setEnabled(next);
+              if (next) soundEngine.playClick();
+            }}
+            className="!min-h-[42px] !min-w-[42px] !p-0"
+          />
+
+          <M3Button
+            variant="elevated"
+            icon="badge"
+            aria-label={dict.hud.passport}
+            onClick={() => setPassportOpen(true)}
+            className="!min-h-[42px] !px-3"
+          >
+            <span className="hidden xl:inline">{dict.hud.passport}</span>
+          </M3Button>
 
           <M3Button
             variant="elevated"
@@ -262,6 +357,15 @@ export function MuseumExperience({
             locale={locale}
             onEngineReady={(eng) => {
               engineRef.current = eng;
+              if (eng) {
+                eng.updateTVScreen(
+                  locale,
+                  theme,
+                  simState.activeNews.headline[locale],
+                  `${simState.credits.toLocaleString()} CR`,
+                  simState.quantumJob.progress,
+                );
+              }
             }}
             onZoneChange={handleZoneChange}
             onNearestTargetChange={setNearestTarget}
@@ -276,6 +380,7 @@ export function MuseumExperience({
             onMoveVector={(x, z) => engineRef.current?.setTouchMove(x, z)}
             onSprintChange={(s) => engineRef.current?.setTouchSprint(s)}
             onInteract={() => engineRef.current?.triggerInteract()}
+            onJumpWave={() => engineRef.current?.triggerJumpWave()}
             onToggleTour={handleToggleTour}
             onResetCamera={() => engineRef.current?.resetCamera()}
           />
@@ -347,7 +452,16 @@ export function MuseumExperience({
           engineRef.current?.releaseFocus();
         }}
         onRestored={(id) => {
-          engineRef.current?.triggerMemoryRestoreFX(id);
+          const nextCount = restoredIds.includes(id)
+            ? restoredIds.length
+            : restoredIds.length + 1;
+          engineRef.current?.triggerMemoryRestoreFX(id, nextCount);
+          if (nextCount >= FUTURE_EXHIBITS.length) {
+            engineRef.current?.triggerAnniversaryBurst();
+            showToast(dict.hud.auroraUnlocked);
+          } else {
+            soundEngine.playRestoreChord();
+          }
         }}
         onTeleport={(ex) => {
           setSelectedExhibit(null);
@@ -369,13 +483,43 @@ export function MuseumExperience({
         locale={locale}
         dict={dict}
         onClose={() => setEphemeralOpen(false)}
-        onCreate={(item) => {
-          addEphemeralExhibit(item);
-          engineRef.current?.spawnEphemeralExhibit(item, locale, theme);
-          setToastMsg(dict.ephemeral.createdToast);
-          announce(dict.ephemeral.createdToast);
-          window.setTimeout(() => setToastMsg(null), 3500);
+        onCreate={handleSpawnCustomExhibit}
+      />
+
+      {/* Obscure AI Oracle Dialog (Central Monolith) */}
+      <OracleDialog
+        open={oracleOpen}
+        locale={locale}
+        dict={dict}
+        onClose={() => setOracleOpen(false)}
+        onSpawnExhibit={handleSpawnCustomExhibit}
+        onEasterEgg={() => {
+          engineRef.current?.triggerAnniversaryBurst();
+          showToast(dict.oracle.easterEggTitle);
         }}
+      />
+
+      {/* Giant 3D TV Agentic AI & Quantum Command Center */}
+      <AgenticCommandCenter
+        open={commandOpen}
+        locale={locale}
+        dict={dict}
+        simState={simState}
+        onUpdateSim={setSimState}
+        onStandUp={() => {
+          setCommandOpen(false);
+          engineRef.current?.standUpFromCommandChair();
+        }}
+      />
+
+      {/* 2046 Explorer Passport & 3D Photo Snapshot Dialog */}
+      <PassportDialog
+        open={passportOpen}
+        dict={dict}
+        restoredCount={restoredIds.length}
+        ephemeralCount={ephemeralExhibits.length}
+        onCapture3DPhoto={() => engineRef.current?.capturePhotoDataUrl() ?? null}
+        onClose={() => setPassportOpen(false)}
       />
 
       {/* Interactive Floor Plan Dialog */}

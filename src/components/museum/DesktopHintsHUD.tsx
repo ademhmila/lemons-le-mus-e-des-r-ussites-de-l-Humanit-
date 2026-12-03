@@ -24,6 +24,8 @@ export function DesktopHintsHUD({
         <span className="m3-label-medium opacity-85">{dict.controls.tourHint}</span>
         <span aria-hidden="true" className="opacity-35">•</span>
         <span className="m3-label-medium opacity-85">{dict.controls.mapHint}</span>
+        <span aria-hidden="true" className="opacity-35">•</span>
+        <span className="m3-label-medium opacity-85">{dict.controls.jumpHint}</span>
 
         {nearestTarget ? (
           <M3Button

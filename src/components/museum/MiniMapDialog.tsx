@@ -78,6 +78,17 @@ export function MiniMapDialog({
           >
             {dict.hud.rotundaName}
           </M3Button>
+          <M3Button
+            variant="tertiary"
+            icon="tv"
+            onClick={() => {
+              onTeleport(0, 22.0, 0);
+              onClose();
+            }}
+            className="!justify-start"
+          >
+            {dict.hud.commandLounge}
+          </M3Button>
           {HALLS.map((hall) => (
             <M3Button
               key={hall.id}

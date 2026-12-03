@@ -14,6 +14,7 @@ interface TouchControlsHUDProps {
   onMoveVector: (x: number, z: number) => void;
   onSprintChange: (sprint: boolean) => void;
   onInteract: () => void;
+  onJumpWave: () => void;
   onToggleTour: () => void;
   onResetCamera: () => void;
 }
@@ -32,6 +33,7 @@ export function TouchControlsHUD({
   onMoveVector,
   onSprintChange,
   onInteract,
+  onJumpWave,
   onToggleTour,
   onResetCamera,
 }: TouchControlsHUDProps) {
@@ -86,7 +88,11 @@ export function TouchControlsHUD({
       ? dict.hud.openPortal
       : nearestTarget.kind === 'ephemeral-kiosk'
         ? dict.hud.openEphemeral
-        : dict.hud.inspectExhibit
+        : nearestTarget.kind === 'command-chair'
+          ? dict.commandCenter.sitDownHint
+          : nearestTarget.kind === 'monolith-oracle'
+            ? dict.hud.oracle
+            : dict.hud.inspectExhibit
     : dict.hud.interact;
 
   const MovementCluster = (
@@ -196,6 +202,13 @@ export function TouchControlsHUD({
   const ActionCluster = (
     <div className="pointer-events-auto flex flex-col items-end gap-2.5">
       <div className="flex items-center gap-2">
+        <M3Button
+          variant="elevated"
+          icon="jump"
+          aria-label={dict.hud.jumpWave}
+          onClick={onJumpWave}
+          className="!min-w-[48px] !min-h-[48px] !p-0 rounded-2xl"
+        />
         <M3Button
           variant="elevated"
           icon="center_focus"

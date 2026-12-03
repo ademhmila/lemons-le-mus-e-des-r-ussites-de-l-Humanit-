@@ -107,7 +107,7 @@ export function MuseumCanvas3D({
     const eng = engineRef.current;
     if (!eng) return;
     for (const id of restoredIds) {
-      eng.triggerMemoryRestoreFX(id);
+      eng.triggerMemoryRestoreFX(id, restoredIds.length);
     }
   }, [restoredIds]);
 
