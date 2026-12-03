@@ -45,6 +45,15 @@ export interface Dictionary {
     openPortal: string;
     openEphemeral: string;
     hallProgress: string;
+    soundOn: string;
+    soundOff: string;
+    photoMode: string;
+    passport: string;
+    commandLounge: string;
+    oracle: string;
+    timeWarp: string;
+    auroraUnlocked: string;
+    jumpWave: string;
   };
   controls: {
     moveHint: string;
@@ -52,6 +61,7 @@ export interface Dictionary {
     interactHint: string;
     tourHint: string;
     mapHint: string;
+    jumpHint: string;
     sprint: string;
     resetCamera: string;
     dpadLabel: string;
@@ -173,5 +183,57 @@ export interface Dictionary {
     assetsTitle: string;
     assetsBody: string;
     backToMuseum: string;
+  };
+  oracle: {
+    title: string;
+    subtitle: string;
+    placeholder: string;
+    generateBtn: string;
+    materializeBtn: string;
+    easterEggTitle: string;
+    easterEggBody: string;
+    quickPrompts: string[];
+  };
+  passport: {
+    title: string;
+    subtitle: string;
+    nameLabel: string;
+    downloadPng: string;
+    photoDownload: string;
+    statsRestored: string;
+    statsEphemeral: string;
+    stampText: string;
+  };
+  commandCenter: {
+    title: string;
+    subtitle: string;
+    sitDownHint: string;
+    standUpBtn: string;
+    autopilotOn: string;
+    autopilotOff: string;
+    triggerEventBtn: string;
+    runAgentBtn: string;
+    quantumSolveBtn: string;
+    tabs: {
+      overview: string;
+      companies: string;
+      markets: string;
+      quantum: string;
+      family: string;
+    };
+    metrics: {
+      credits: string;
+      cashflow: string;
+      stress: string;
+      qubits: string;
+      breakingNews: string;
+      agentLogs: string;
+      output: string;
+      energyCost: string;
+      margin: string;
+      mastery: string;
+      school: string;
+      budget: string;
+    };
   };
 }
