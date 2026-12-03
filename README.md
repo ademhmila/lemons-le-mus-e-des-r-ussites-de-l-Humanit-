@@ -61,7 +61,7 @@ pnpm install
 pnpm run dev
 ```
 
-Open **`http://localhost:3000/fr`** (or `/en`, `/ar`). Network LAN IPs (`172.x` / `192.168.x`) are automatically allowed in `next.config.ts`.
+Open **`http://localhost:3000/fr`** (or `/en`, `/ar`). `pnpm run dev` starts both Next.js and the zero-dependency LAN WebSocket Co-Op relay on port `3001`, and LAN IPs (`172.x` / `192.168.x`) are automatically allowed in `next.config.ts` so phones/tablets on Wi-Fi can join multiplayer right away!
 
 ---
 

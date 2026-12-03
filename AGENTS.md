@@ -177,7 +177,7 @@ mine/
 
 ### D. Co-Op Multiplayer Invariants (`worker/` & `src/multiplayer/`)
 1. **Solo-First Guarantee:** Never block any museum feature, memory restoration, or défi portal on multiplayer connection status.
-2. **Dual-Transport Sync:** `SquadClient.ts` always tries `/api/ws?room=CODE` (Cloudflare Workers + `ChronosSquadRoom` SQLite DO) first with a `2.4s` timeout, and gracefully falls back to `BroadcastChannel` for offline / `next dev` multi-tab sessions.
+2. **Dual-Transport Sync:** `SquadClient.ts` tries `/api/ws?room=CODE` (Cloudflare Workers + `ChronosSquadRoom` SQLite DO), then `ws://<host>:3001/api/ws` (`scripts/dev-ws-relay.mjs` started automatically by `pnpm run dev` for local multi-browser & LAN mobile testing), and gracefully falls back to `BroadcastChannel` for offline static tabs — always using fresh in-memory per-tab IDs so duplicate tabs never collide.
 3. **Auto-Translated Tactical Comms:** Never expose unmoderated free-text chat across rooms; use structured `TacticalPingKind` codes localized via `formatPingMessage()`.
 4. **Strict Non-Breaking 5-Défis Bridge:** Keep `DefiPluginProps.multiplayer` optional (`?`) in `src/defis/types.ts` and preserve `DefiHost.tsx` `postMessage` sync so zero-edit défi modules and full Co-Op games both work seamlessly.
 
