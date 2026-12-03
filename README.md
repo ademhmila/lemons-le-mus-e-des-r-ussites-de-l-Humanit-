@@ -10,7 +10,9 @@
 Triggered by an accidental prompt into an obscure AI that projected you into `2046` and snapped back to `2026`, **CHRONOS 2046** lets visitors explore an interactive museum before memories of the future fade away:
 
 * **Anti-Distortion 3D Museum (`Three.js` + `Anime.js v4`):**
-  * **Grounded 3D Explorer Character:** Articulated walk/idle kinematics, Chrono-Pack, and collision clamping across the Central Rotunda and 4 cardinal halls.
+  * **Physics & Armored 3D Explorer:** Velocity inertia, smooth sliding circle collisions around pedestals/monoliths, parabolic gravity jumps (`Space`), sprint lean & turn banking, glowing visor, shoulder pauldrons, and twin-thruster Chrono-Pack (`y = 0`).
+  * **Multi-Modal Navigation:** `WASD` / AZERTY `ZQSD` / Arrows, **Click/Tap-to-Walk** on the 3D floor with animated destination beacon, **Mouse-Wheel Zoom**, **Quick-Jump Hall Pills** (`1`–`5`), interactive Mini-Map, and responsive landscape Touch HUD.
+  * **Smart Mobile & Tablet Orientation Card:** Automatically prompts portrait mobile/tablet visitors to rotate horizontally for the best 3D/2D experience and disappears the instant the device rotates to landscape.
   * **4 Thematic Halls (`2006–2046`):** *Climat, Énergie & Espace* (Orbital Solar, Fusion, Lunar Mining), *Santé & Biotechs 2046* (Personalized DNA Medicine & BCI), *IA Agentique & Quantique*, and *Éducation VR, Robots & 20 ans de Nuit de l'Info* (Tracey Follows VR/AR Learning & Humanoids).
   * **3D Agentic AI & Quantum Command Lounge (`Salon IA & TV 3D`):** Sit your 3D explorer in the ergonomic lounge chair facing a Giant 2:1 3D Screen and watch a real utility-based **Agentic AI algorithm** autonomously manage factories, stock market shocks, quantum drug discovery (Jensen Huang 2045–2046 outlook), and children's VR schooling.
   * **Temporal Oracle, Time-Warp Slider, Procedural Sound & Passport 2046:** Query the Golden Monolith (including a 20th-anniversary Easter Egg for `"2006"`/`"nuitinfo"`), scrub eras `2006 ↔ 2046`, jump/wave (`Space`), and export a custom Explorer Passport or UI-free 3D Photo PNG.

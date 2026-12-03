@@ -102,18 +102,19 @@ mine/
     │   ├── SoundEngine.ts              # 100% procedural Web Audio API soundscape
     │   ├── AgenticLifeSimulator.ts     # Utility-based autonomous Agentic AI & market/family sim
     │   ├── ProceduralMaterials.ts      # Procedural floor, 4:1 signage, & 2:1 Giant TV textures
-    │   ├── ExplorerCharacter.ts        # Grounded (y=0) articulated 3D explorer + jump/seated poses
-    │   ├── InputController.ts          # WASD + AZERTY ZQSD + Arrows + Space jump + Mouse + Touch
-    │   ├── CameraRig.ts                # 3rd-person orbit + anti-wall clamp + Anime.js focus
-    │   ├── MuseumBuilder.ts            # Rotunda + 4 Halls + 15 Plinths + 5 Portals + 3D TV Lounge
-    │   └── MuseumEngine.ts             # WebGLRenderer (preserveDrawingBuffer), Raycaster, photo PNG
+    │   ├── ExplorerCharacter.ts        # Grounded (y=0) armored 3D explorer + sprint lean/bank/jump/seated
+    │   ├── InputController.ts          # WASD + AZERTY ZQSD + Arrows + Space + Wheel zoom + 1-5 + Touch
+    │   ├── CameraRig.ts                # 3rd-person orbit + wheel zoom + sprint FOV + anti-wall clamp
+    │   ├── MuseumBuilder.ts            # Rotunda dome lattice + 4 Halls + Click-to-Walk + 3D TV Lounge
+    │   └── MuseumEngine.ts             # Velocity inertia, gravity jump, sliding collision, photo PNG
     ├── store/
     │   └── MuseumContext.tsx           # Restored memories, ephemeral items, theme/a11y prefs
     └── components/
         ├── common/
         │   ├── LiveAnnouncer.tsx       # Centralized polite aria-live announcer
         │   ├── LocaleHtmlSync.tsx      # Syncs document.documentElement.lang & dir on route switch
-        │   └── LocaleSwitcher.tsx      # FR / EN / AR switcher (prefetch={false})
+        │   ├── LocaleSwitcher.tsx      # FR / EN / AR switcher (prefetch={false})
+        │   └── RotateDevicePrompt.tsx  # Mobile/tablet portrait rotate-to-landscape card (auto-hides)
         ├── m3/
         │   ├── M3AccessibilityMenu.tsx # Non-modal <dialog popover="manual"> A11y controls
         │   ├── M3Button.tsx            # M3 button variants (filled/tonal/tertiary/outlined/fab/icon)
