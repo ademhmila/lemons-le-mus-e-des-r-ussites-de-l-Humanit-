@@ -8,7 +8,7 @@ import { CameraRig } from './CameraRig';
 import { MuseumBuilder } from './MuseumBuilder';
 import { RemoteSquadManager } from './RemoteSquadManager';
 import { soundEngine } from './SoundEngine';
-import type { SquadPlayerState } from '@/multiplayer/types';
+import type { CharacterArchetype, SquadPlayerState } from '@/multiplayer/types';
 import type { EngineCallbacks, InteractableTarget, QualityTier, ThemeMode } from './types';
 
 export class MuseumEngine {
@@ -52,6 +52,8 @@ export class MuseumEngine {
       quality: QualityTier;
       motionPaused: boolean;
       initialX?: number;
+      localArchetype?: CharacterArchetype;
+      localSuitColor?: string;
       restoredIds: string[];
       ephemeralExhibits: ExhibitItem[];
       callbacks: EngineCallbacks;
@@ -103,7 +105,10 @@ export class MuseumEngine {
       this.builder.spawnExhibitPlinth(eph, options.locale, options.theme, true);
     }
 
-    this.explorer = new ExplorerCharacter();
+    this.explorer = new ExplorerCharacter({
+      archetype: options.localArchetype,
+      suitColor: options.localSuitColor,
+    });
     const startX = typeof options.initialX === 'number' && Number.isFinite(options.initialX) ? options.initialX : 0;
     this.explorer.group.position.set(startX, 0, 5.2);
     this.explorer.setYawInstant(Math.PI);
@@ -494,6 +499,10 @@ export class MuseumEngine {
 
   public setLocalSuitColor(color: string) {
     this.explorer.setSuitColor(color);
+  }
+
+  public setLocalArchetype(archetype: CharacterArchetype) {
+    this.explorer.setArchetype(archetype);
   }
 
   public syncRemotePlayers(players: SquadPlayerState[]) {

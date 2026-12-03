@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { Locale } from '@/i18n/config';
 import { MuseumEngine } from '@/engine/MuseumEngine';
 import type { InteractableTarget } from '@/engine/types';
-import type { SquadPlayerState } from '@/multiplayer/types';
+import type { CharacterArchetype, SquadPlayerState } from '@/multiplayer/types';
 import { useMuseum } from '@/store/MuseumContext';
 import type { HallId } from '@/data/types';
 import { M3Button } from '@/components/m3/M3Button';
@@ -12,6 +12,7 @@ import { M3Button } from '@/components/m3/M3Button';
 interface MuseumCanvas3DProps {
   locale: Locale;
   initialX?: number;
+  localArchetype?: CharacterArchetype;
   localSuitColor?: string;
   remotePlayers?: SquadPlayerState[];
   onEngineReady: (engine: MuseumEngine | null) => void;
@@ -31,6 +32,7 @@ interface MuseumCanvas3DProps {
 export function MuseumCanvas3D({
   locale,
   initialX = 0,
+  localArchetype,
   localSuitColor,
   remotePlayers,
   onEngineReady,
@@ -81,6 +83,8 @@ export function MuseumCanvas3D({
         quality,
         motionPaused,
         initialX,
+        localArchetype,
+        localSuitColor,
         restoredIds,
         ephemeralExhibits,
         callbacks: {
@@ -138,6 +142,12 @@ export function MuseumCanvas3D({
       engineRef.current?.setLocalSuitColor(localSuitColor);
     }
   }, [localSuitColor]);
+
+  useEffect(() => {
+    if (localArchetype) {
+      engineRef.current?.setLocalArchetype(localArchetype);
+    }
+  }, [localArchetype]);
 
   useEffect(() => {
     if (remotePlayers) {

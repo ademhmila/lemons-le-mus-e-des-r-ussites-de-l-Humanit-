@@ -85,7 +85,13 @@ export class MuseumBuilder {
   private compassMaterial!: THREE.MeshBasicMaterial;
   private floorTexture!: THREE.CanvasTexture;
   private compassTexture!: THREE.CanvasTexture;
+  private sculptureSpinParts: Array<{ obj: THREE.Object3D; axis: 'x' | 'y' | 'z'; speed: number }> = [];
   private disposables: Array<{ dispose: () => void }> = [];
+
+  private track<T extends { dispose: () => void }>(item: T): T {
+    this.disposables.push(item);
+    return item;
+  }
 
   constructor(locale: Locale, theme: 'dark' | 'light') {
     this.tvHeadline =
@@ -595,8 +601,16 @@ export class MuseumBuilder {
     const baseGeo = new THREE.CylinderGeometry(0.68, 0.78, 0.96, 24);
     const ringGeo = new THREE.TorusGeometry(0.7, 0.04, 10, 32);
     ringGeo.rotateX(Math.PI / 2);
+    const coneGeo = new THREE.CylinderGeometry(0.46, 0.66, 0.72, 24, 1, true);
+    const coneMat = new THREE.MeshBasicMaterial({
+      color: item.accentColor,
+      transparent: true,
+      opacity: isRestoredInitially ? 0.16 : 0.08,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
 
-    this.disposables.push(plinthMat, ringMat, baseGeo, ringGeo);
+    this.disposables.push(plinthMat, ringMat, baseGeo, ringGeo, coneGeo, coneMat);
 
     const base = new THREE.Mesh(baseGeo, plinthMat);
     base.position.y = 0.48;
@@ -605,6 +619,9 @@ export class MuseumBuilder {
 
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.position.y = 0.98;
+
+    const holoCone = new THREE.Mesh(coneGeo, coneMat);
+    holoCone.position.y = 1.34;
 
     const haloGeo = new THREE.RingGeometry(0.84, 1.02, 32);
     haloGeo.rotateX(-Math.PI / 2);
@@ -624,7 +641,7 @@ export class MuseumBuilder {
       item.accentColor,
       isRestoredInitially,
     );
-    sculptureGroup.position.y = 1.68;
+    sculptureGroup.position.y = 1.72;
 
     const hitGeo = new THREE.CylinderGeometry(0.95, 0.95, 2.5, 12);
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
@@ -641,7 +658,7 @@ export class MuseumBuilder {
     };
     hitMesh.userData.target = targetData;
 
-    group.add(base, ring, haloMesh, sculptureGroup, hitMesh);
+    group.add(base, ring, holoCone, haloMesh, sculptureGroup, hitMesh);
     this.root.add(group);
 
     this.interactableMeshes.push(hitMesh);
@@ -655,142 +672,194 @@ export class MuseumBuilder {
       ringMesh: ring,
       haloMesh,
       restored: isRestoredInitially,
-      baseY: 1.68,
+      baseY: 1.72,
       timeDimmed: false,
     });
   }
 
   private createSculpture(type: SculptureType, colorHex: string, restored: boolean): THREE.Group {
     const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({
-      color: colorHex,
-      emissive: colorHex,
-      emissiveIntensity: restored ? 0.65 : 0.2,
-      roughness: 0.25,
-      metalness: 0.55,
-      transparent: !restored,
-      opacity: restored ? 1 : 0.45,
-      wireframe: !restored,
-    });
-    const secMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: colorHex,
-      emissiveIntensity: restored ? 0.35 : 0.12,
-      roughness: 0.2,
-      metalness: 0.7,
-      transparent: !restored,
-      opacity: restored ? 0.95 : 0.4,
-    });
-    this.disposables.push(mat, secMat);
+    const mat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: colorHex,
+        emissive: colorHex,
+        emissiveIntensity: restored ? 0.68 : 0.22,
+        roughness: 0.24,
+        metalness: 0.58,
+        transparent: !restored,
+        opacity: restored ? 1 : 0.48,
+        wireframe: !restored,
+      }),
+    );
+    const secMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: colorHex,
+        emissiveIntensity: restored ? 0.38 : 0.14,
+        roughness: 0.18,
+        metalness: 0.72,
+        transparent: !restored,
+        opacity: restored ? 0.96 : 0.42,
+      }),
+    );
 
     switch (type) {
       case 'turbine': {
-        const hub = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), secMat);
-        const bladeGeo = new THREE.BoxGeometry(0.1, 0.52, 0.04);
+        const rotor = new THREE.Group();
+        const hub = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.15, 16, 16)), secMat);
+        const bladeGeo = this.track(new THREE.BoxGeometry(0.09, 0.54, 0.035));
         for (let i = 0; i < 3; i++) {
           const b = new THREE.Mesh(bladeGeo, mat);
           const a = (i * Math.PI * 2) / 3;
           b.position.set(Math.sin(a) * 0.28, Math.cos(a) * 0.28, 0);
           b.rotation.z = -a;
-          g.add(b);
+          rotor.add(b);
         }
-        g.add(hub);
+        const shroud = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.56, 0.025, 10, 32)), secMat);
+        rotor.add(hub);
+        g.add(rotor, shroud);
+        this.sculptureSpinParts.push({ obj: rotor, axis: 'z', speed: 2.2 });
         break;
       }
       case 'orbital-solar': {
-        const core = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), secMat);
-        const wingGeo = new THREE.BoxGeometry(0.45, 0.04, 0.24);
+        const core = new THREE.Mesh(this.track(new THREE.OctahedronGeometry(0.18, 1)), secMat);
+        const wingGeo = this.track(new THREE.BoxGeometry(0.46, 0.03, 0.24));
         const wingL = new THREE.Mesh(wingGeo, mat);
         wingL.position.x = -0.44;
         const wingR = new THREE.Mesh(wingGeo, mat);
         wingR.position.x = 0.44;
-        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 0.5, 12), secMat);
-        beam.position.y = -0.32;
-        g.add(core, wingL, wingR, beam);
+        const ring = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.48, 0.022, 8, 32)), secMat);
+        ring.rotation.x = Math.PI / 2;
+        const beam = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.04, 0.14, 0.52, 12)), secMat);
+        beam.position.y = -0.34;
+        g.add(core, wingL, wingR, ring, beam);
+        this.sculptureSpinParts.push({ obj: ring, axis: 'z', speed: 1.4 });
         break;
       }
       case 'dna':
       case 'mrna': {
-        const sphereGeo = new THREE.SphereGeometry(0.085, 12, 12);
+        const sphereGeo = this.track(new THREE.SphereGeometry(0.075, 12, 12));
+        const rungGeo = this.track(new THREE.CylinderGeometry(0.016, 0.016, 0.46, 8));
+        rungGeo.rotateZ(Math.PI / 2);
         for (let i = -3; i <= 3; i++) {
-          const y = i * 0.13;
-          const a = i * 0.75;
+          const y = i * 0.125;
+          const a = i * 0.72;
           const s1 = new THREE.Mesh(sphereGeo, mat);
           s1.position.set(Math.cos(a) * 0.24, y, Math.sin(a) * 0.24);
           const s2 = new THREE.Mesh(sphereGeo, secMat);
           s2.position.set(-Math.cos(a) * 0.24, y, -Math.sin(a) * 0.24);
-          g.add(s1, s2);
+          const rung = new THREE.Mesh(rungGeo, secMat);
+          rung.position.y = y;
+          rung.rotation.y = -a;
+          g.add(s1, s2, rung);
         }
         break;
       }
       case 'bci':
       case 'neural': {
-        const brain = new THREE.Mesh(new THREE.IcosahedronGeometry(0.26, 1), mat);
-        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 10, 28), secMat);
-        halo.rotation.x = Math.PI / 2.6;
-        g.add(brain, halo);
+        const brain = new THREE.Mesh(this.track(new THREE.IcosahedronGeometry(0.25, 1)), mat);
+        const halo1 = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.44, 0.032, 10, 28)), secMat);
+        halo1.rotation.x = Math.PI / 2.6;
+        const halo2 = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.36, 0.02, 8, 24)), mat);
+        halo2.rotation.y = Math.PI / 2.4;
+        const nodeGeo = this.track(new THREE.SphereGeometry(0.042, 8, 8));
+        for (let i = 0; i < 4; i++) {
+          const ang = (i * Math.PI) / 2;
+          const n = new THREE.Mesh(nodeGeo, secMat);
+          n.position.set(Math.cos(ang) * 0.44, 0, Math.sin(ang) * 0.44);
+          halo1.add(n);
+        }
+        g.add(brain, halo1, halo2);
+        this.sculptureSpinParts.push({ obj: halo1, axis: 'z', speed: 1.5 });
+        this.sculptureSpinParts.push({ obj: halo2, axis: 'x', speed: -1.1 });
         break;
       }
       case 'quantum':
       case 'agentic': {
-        const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 1), secMat);
+        const core = new THREE.Mesh(this.track(new THREE.OctahedronGeometry(0.22, 1)), secMat);
+        const ringGeo = this.track(new THREE.TorusGeometry(0.44, 0.028, 10, 32));
         for (let i = 0; i < 3; i++) {
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.032, 10, 32), mat);
+          const ring = new THREE.Mesh(ringGeo, mat);
           ring.rotation.x = (i * Math.PI) / 3;
           ring.rotation.y = (i * Math.PI) / 4;
           g.add(ring);
+          this.sculptureSpinParts.push({ obj: ring, axis: i % 2 === 0 ? 'x' : 'z', speed: 0.9 + i * 0.35 });
         }
         g.add(core);
         break;
       }
       case 'humanoid': {
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), secMat);
-        head.position.y = 0.34;
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.38, 12), mat);
-        const armL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.08), secMat);
+        const head = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.14, 14, 14)), secMat);
+        head.position.y = 0.36;
+        const visor = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.18, 0.06, 0.08)), mat);
+        visor.position.set(0, 0.37, 0.11);
+        const body = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.16, 0.12, 0.38, 12)), mat);
+        const core = new THREE.Mesh(this.track(new THREE.OctahedronGeometry(0.06, 0)), secMat);
+        core.position.set(0, 0.05, 0.14);
+        const armGeo = this.track(new THREE.BoxGeometry(0.075, 0.28, 0.075));
+        const armL = new THREE.Mesh(armGeo, secMat);
         armL.position.set(-0.22, 0.02, 0);
-        const armR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.08), secMat);
+        const armR = new THREE.Mesh(armGeo, secMat);
         armR.position.set(0.22, 0.02, 0);
-        g.add(head, body, armL, armR);
+        const baseRing = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.36, 0.02, 8, 28)), secMat);
+        baseRing.rotation.x = Math.PI / 2;
+        baseRing.position.y = -0.24;
+        g.add(head, visor, body, core, armL, armR, baseRing);
+        this.sculptureSpinParts.push({ obj: baseRing, axis: 'z', speed: 1.2 });
         break;
       }
       case 'vr-edu': {
-        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.24, 0.24), mat);
-        const orbit = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 10, 28), secMat);
-        orbit.rotation.x = Math.PI / 2.2;
-        g.add(visor, orbit);
+        const visor = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.48, 0.22, 0.22)), mat);
+        const lens = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.42, 0.12, 0.05)), secMat);
+        lens.position.z = 0.12;
+        const orbit1 = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.44, 0.026, 10, 28)), secMat);
+        orbit1.rotation.x = Math.PI / 2.2;
+        const orbit2 = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.36, 0.018, 8, 24)), mat);
+        orbit2.rotation.y = Math.PI / 3;
+        g.add(visor, lens, orbit1, orbit2);
+        this.sculptureSpinParts.push({ obj: orbit1, axis: 'z', speed: 1.3 });
         break;
       }
       case 'telescope':
       case 'lunar-base': {
-        const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.08, 6), mat);
+        const hex = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.36, 0.36, 0.08, 6)), mat);
         hex.rotation.x = Math.PI / 3;
-        const dish = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.38, 6), secMat);
+        const dish = new THREE.Mesh(this.track(new THREE.ConeGeometry(0.24, 0.36, 8)), secMat);
         dish.position.z = 0.22;
         dish.rotation.x = -Math.PI / 2;
-        g.add(hex, dish);
+        const halo = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.48, 0.02, 8, 28)), secMat);
+        g.add(hex, dish, halo);
+        this.sculptureSpinParts.push({ obj: halo, axis: 'x', speed: 0.9 });
         break;
       }
       case 'n2i-moon': {
-        const moon = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 20), mat);
-        const orbit = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.035, 10, 32), secMat);
-        orbit.rotation.x = Math.PI / 2.5;
-        g.add(moon, orbit);
+        const moon = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.28, 20, 20)), mat);
+        const orbit1 = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.46, 0.03, 10, 32)), secMat);
+        orbit1.rotation.x = Math.PI / 2.5;
+        const sat = new THREE.Mesh(this.track(new THREE.OctahedronGeometry(0.06, 0)), secMat);
+        sat.position.set(0.46, 0, 0);
+        orbit1.add(sat);
+        g.add(moon, orbit1);
+        this.sculptureSpinParts.push({ obj: orbit1, axis: 'z', speed: 1.7 });
         break;
       }
       case 'bulb': {
-        const glass = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 18), mat);
+        const glass = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.28, 18, 18)), mat);
         glass.position.y = 0.1;
-        const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.2, 12), secMat);
+        const filament = new THREE.Mesh(this.track(new THREE.TorusKnotGeometry(0.1, 0.02, 32, 8)), secMat);
+        filament.position.y = 0.1;
+        const screw = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.14, 0.12, 0.2, 12)), secMat);
         screw.position.y = -0.22;
-        g.add(glass, screw);
+        g.add(glass, filament, screw);
+        this.sculptureSpinParts.push({ obj: filament, axis: 'y', speed: 1.6 });
         break;
       }
       default: {
-        const oct = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), mat);
-        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.03, 8, 28), secMat);
+        const oct = new THREE.Mesh(this.track(new THREE.OctahedronGeometry(0.32, 0)), mat);
+        const halo = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.46, 0.028, 8, 28)), secMat);
         halo.rotation.x = Math.PI / 2.2;
         g.add(oct, halo);
+        this.sculptureSpinParts.push({ obj: halo, axis: 'z', speed: 1.3 });
         break;
       }
     }
@@ -1292,6 +1361,10 @@ export class MuseumBuilder {
       const speed = entry.restored ? 0.65 : 1.15;
       entry.sculptureGroup.rotation.y += dt * speed;
       entry.sculptureGroup.position.y = entry.baseY + Math.sin(elapsed * 1.8 + entry.item.year) * 0.08;
+    }
+
+    for (const part of this.sculptureSpinParts) {
+      part.obj.rotation[part.axis] += dt * part.speed;
     }
 
     if (this.monolithRings[0]) {

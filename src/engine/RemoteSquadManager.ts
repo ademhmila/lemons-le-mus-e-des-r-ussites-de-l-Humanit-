@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { SquadPlayerState } from '@/multiplayer/types';
+import { normalizeArchetype, type CharacterArchetype, type SquadPlayerState } from '@/multiplayer/types';
 import { ExplorerCharacter } from './ExplorerCharacter';
 import { createPlayerBadgeTexture } from './ProceduralMaterials';
 
@@ -13,6 +13,7 @@ interface RemoteEntry {
   seated: boolean;
   name: string;
   color: string;
+  archetype: CharacterArchetype;
 }
 
 interface ActiveBeacon {
@@ -50,6 +51,7 @@ export class RemoteSquadManager {
 
     for (const p of players) {
       // Players browsing 2D mode stay visible in the roster without crowding 3D floor center
+      const arch = normalizeArchetype(p.archetype);
       const existing = this.entries.get(p.id);
       if (existing) {
         existing.targetX = p.x;
@@ -59,6 +61,10 @@ export class RemoteSquadManager {
         existing.sprint = p.sprint;
         existing.seated = p.seated;
         existing.character.group.visible = p.viewMode === '3d' && !p.activeDefi;
+        if (existing.archetype !== arch) {
+          existing.archetype = arch;
+          existing.character.setArchetype(arch);
+        }
         if (existing.color !== p.color) {
           existing.color = p.color;
           existing.character.setSuitColor(p.color);
@@ -68,7 +74,7 @@ export class RemoteSquadManager {
           existing.character.setCallsign(p.name, p.color);
         }
       } else {
-        const char = new ExplorerCharacter({ suitColor: p.color, callsign: p.name });
+        const char = new ExplorerCharacter({ suitColor: p.color, archetype: arch, callsign: p.name });
         char.group.position.set(p.x, 0, p.z);
         char.setYawInstant(p.yaw);
         char.group.visible = p.viewMode === '3d' && !p.activeDefi;
@@ -83,6 +89,7 @@ export class RemoteSquadManager {
           seated: p.seated,
           name: p.name,
           color: p.color,
+          archetype: arch,
         });
       }
     }
