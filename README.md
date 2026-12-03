@@ -19,6 +19,10 @@ Triggered by an accidental prompt into an obscure AI that projected you into `20
   * **Memory Restoration Challenges:** Future exhibits (`2027–2046`) start as fading wireframe holograms and illuminate in full PBR + Anime.js v4 energy when restored.
   * **Live Ephemeral Exhibition (`Exposition Éphémère`):** Visitors submit their own `2027–2046` inventions via an accessible Material 3 `<dialog>` and spawn a live 3D hologram in the Rotunda.
   * **MÉMO-20 Guided Tour:** Camera-tracked tour with optional Web Speech API narration in French, English, and Arabic.
+* **Drop-in Co-Op Multiplayer (`Escouade CHRONOS 2046`):**
+  * **Cloudflare Workers + Durable Objects WebSockets:** Real-time edge WebSocket Hibernation server (`worker/multiplayer.ts`, max `8` explorers/room with `PUBLIC` shard overflow) paired with automatic local `BroadcastChannel` multi-tab fallback.
+  * **Shared 3D/2D Museum & Tactical Pings:** See teammates in custom suit colors with `4:1` floating callsigns, coordinate via auto-translated `FR / EN / AR` tactical pings and glowing 3D floor beacons, track friends on the Mini-Map, and share `8/8` memory restorations + live Ephemeral Holograms.
+  * **Co-Op 5-Défis Bridge:** Live Portal Squad Bar + real-time Team Leaderboard (`Synchronisation Quantique 2046` mini-game included in every open portal slot) via optional `props.multiplayer`.
 * **Google Material 3 (`M3`) + Accessibility (`WCAG AA/AAA`):**
   * **Dual Mode (`3D` ↔ `2D`):** Instant switch to a full WCAG-compliant 2D Accessible Gallery and chronological Timeline (`/timeline`).
   * **Trilingual & RTL:** Instant switching between `/fr`, `/en`, and `/ar` (`dir="rtl"` with `IBM Plex Sans Arabic`).

@@ -40,7 +40,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 | **3D Engine** | `three` + `@types/three` | `0.187.0` — Direct imperative engine under `src/engine/` (do **NOT** add `@react-three/fiber`). |
 | **Animation** | `animejs` | **`4.5.0`** (`animate`, `createTimeline`, `createScope`, `stagger`) — do **NOT** upgrade to v5 or use v3 `anime(...)` syntax. |
 | **Design System** | Google Material 3 (`M3`) + `tailwindcss` v4 | `@tailwindcss/postcss` `4.3.5` — wrap custom CSS component classes (`.m3-btn`, `.m3-chip`, `.m3-surface-*`) inside `@layer components` so Tailwind utilities (`hidden lg:inline-flex`, etc.) always win. |
-| **Deployment** | `wrangler` (Cloudflare Workers Assets / Pages) | `4.170.0` serving static `./out` directory cleanly on Windows & CI. |
+| **Multiplayer & Edge** | `Cloudflare Workers` + `Durable Objects` + `BroadcastChannel` | `worker/multiplayer.ts` (`ChronosSquadRoom` SQLite DO + WebSocket Hibernation `/api/ws`, `8` explorers max/room, auto-fallback to `BroadcastChannel` in local dev). |
+| **Deployment** | `wrangler` (Cloudflare Workers + Static Assets) | `4.170.0` serving static `./out` via `env.ASSETS` + routing `/api/ws*` and `/api/rooms*` (`run_worker_first`) to `worker/multiplayer.ts`. |
 
 ---
 
@@ -53,7 +54,10 @@ mine/
 ├── README.md                           # Public documentation, setup, défis guide, deploy
 ├── package.json                        # Scripts: sync:defis, dev, build, typecheck, preview, deploy
 ├── next.config.ts                      # Conditional output:'export' (prod only) + allowedDevOrigins
-├── wrangler.jsonc                      # Cloudflare Workers Static Assets (./out)
+├── wrangler.jsonc                      # Cloudflare Worker + SQLite DO (ChronosSquadRoom) + Static Assets (./out)
+├── worker/
+│   ├── cloudflare-env.d.ts             # Ambient CF Workers & DO Hibernation TypeScript definitions
+│   └── multiplayer.ts                  # Edge WebSocket Hibernation Server (/api/ws, /api/rooms) + ASSETS
 ├── tsconfig.json                       # Strict TS + @/* alias
 ├── postcss.config.mjs                  # Tailwind v4 PostCSS plugin
 ├── .npmrc                              # verify-deps-before-run=false
@@ -102,11 +106,16 @@ mine/
     │   ├── SoundEngine.ts              # 100% procedural Web Audio API soundscape
     │   ├── AgenticLifeSimulator.ts     # Utility-based autonomous Agentic AI & market/family sim
     │   ├── ProceduralMaterials.ts      # Procedural floor, 4:1 signage, & 2:1 Giant TV textures
-    │   ├── ExplorerCharacter.ts        # Grounded (y=0) armored 3D explorer + sprint lean/bank/jump/seated
+    │   ├── ExplorerCharacter.ts        # Grounded (y=0) armored 3D explorer + custom suit color & 4:1 badge
+    │   ├── RemoteSquadManager.ts       # 60 FPS remote avatar interpolation + 3D Tactical Beacon rings
     │   ├── InputController.ts          # WASD + AZERTY ZQSD + Arrows + Space + Wheel zoom + 1-5 + Touch
     │   ├── CameraRig.ts                # 3rd-person orbit + wheel zoom + sprint FOV + anti-wall clamp
     │   ├── MuseumBuilder.ts            # Rotunda dome lattice + 4 Halls + Click-to-Walk + 3D TV Lounge
-    │   └── MuseumEngine.ts             # Velocity inertia, gravity jump, sliding collision, photo PNG
+    │   └── MuseumEngine.ts             # Velocity inertia, gravity jump, sliding collision, remote sync, PNG
+    ├── multiplayer/
+    │   ├── types.ts                    # SquadPlayerState, TacticalPing, SquadDefiBridge, SUIT_COLORS
+    │   ├── SquadClient.ts              # Cloudflare WS (/api/ws) + BroadcastChannel auto-fallback client
+    │   └── SquadContext.tsx            # Global Co-Op Squad provider, ?room= auto-join & 5-Défis bridge
     ├── store/
     │   └── MuseumContext.tsx           # Restored memories, ephemeral items, theme/a11y prefs
     └── components/
@@ -115,6 +124,9 @@ mine/
         │   ├── LocaleHtmlSync.tsx      # Syncs document.documentElement.lang & dir on route switch
         │   ├── LocaleSwitcher.tsx      # FR / EN / AR switcher (prefetch={false})
         │   └── RotateDevicePrompt.tsx  # Mobile/tablet portrait rotate-to-landscape card (auto-hides)
+        ├── multiplayer/
+        │   ├── SquadHUD.tsx            # Top Squad Pill, Collapsible Tactical Pings & Auto-Translated Toast
+        │   └── SquadHubDialog.tsx      # Room Code / PUBLIC / Invite Copy / 2nd Tab Test & Live Roster
         ├── m3/
         │   ├── M3AccessibilityMenu.tsx # Non-modal <dialog popover="manual"> A11y controls
         │   ├── M3Button.tsx            # M3 button variants (filled/tonal/tertiary/outlined/fab/icon)
@@ -162,6 +174,12 @@ mine/
 2. **Popover Anchoring:** Non-modal `<dialog popover="manual">` (`.m3-popover-panel`) must keep `inset-inline-start: auto; inset-block-end: auto; inset-inline-end: 16px;` to override Chromium's default `[popover]` `inset: 0`.
 3. **CSS Logical Properties:** Always use logical spacing/positioning (`ps-*`, `pe-*`, `inset-inline-*`, `border-inline-start`) so Arabic (`dir="rtl"`) mirrors cleanly. Keep `TouchControlsHUD` wrapped in `dir="ltr"` (with optional `swapTouchControls`).
 4. **Reduced Motion:** Respect `prefers-reduced-motion` via `Anime.js v4 createScope` and `@media (prefers-reduced-motion: no-preference)`. Never apply global `animation-duration: 0.01ms`.
+
+### D. Co-Op Multiplayer Invariants (`worker/` & `src/multiplayer/`)
+1. **Solo-First Guarantee:** Never block any museum feature, memory restoration, or défi portal on multiplayer connection status.
+2. **Dual-Transport Sync:** `SquadClient.ts` always tries `/api/ws?room=CODE` (Cloudflare Workers + `ChronosSquadRoom` SQLite DO) first with a `2.4s` timeout, and gracefully falls back to `BroadcastChannel` for offline / `next dev` multi-tab sessions.
+3. **Auto-Translated Tactical Comms:** Never expose unmoderated free-text chat across rooms; use structured `TacticalPingKind` codes localized via `formatPingMessage()`.
+4. **Strict Non-Breaking 5-Défis Bridge:** Keep `DefiPluginProps.multiplayer` optional (`?`) in `src/defis/types.ts` and preserve `DefiHost.tsx` `postMessage` sync so zero-edit défi modules and full Co-Op games both work seamlessly.
 
 ---
 
