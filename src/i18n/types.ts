@@ -247,12 +247,22 @@ export interface Dictionary {
   };
   squad: {
     buttonLabel: string;
+    shortLabel: string;
     onlineLabel: string;
     soloLabel: string;
     wsBadge: string;
     localBadge: string;
     title: string;
     subtitle: string;
+    step1: string;
+    step2: string;
+    step3: string;
+    publicCardTitle: string;
+    publicCardDesc: string;
+    privateCardTitle: string;
+    privateCardDesc: string;
+    activeRoomLabel: string;
+    aloneChip: string;
     nameLabel: string;
     colorLabel: string;
     roomCodeLabel: string;
@@ -287,5 +297,6 @@ export interface Dictionary {
     syncHitBtn: string;
     syncScoreLabel: string;
     teamTotalLabel: string;
+    devGuideSummary: string;
   };
 }

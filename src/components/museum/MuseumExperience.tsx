@@ -15,7 +15,7 @@ import { useMuseum } from '@/store/MuseumContext';
 import { useSquad } from '@/multiplayer/SquadContext';
 import { M3Button } from '@/components/m3/M3Button';
 import { LocaleSwitcher } from '@/components/common/LocaleSwitcher';
-import { SquadHUDButton, SquadTacticalOverlay, formatPingMessage } from '@/components/multiplayer/SquadHUD';
+import { SquadHUDButton, SquadLiveRosterStrip, SquadTacticalOverlay, formatPingMessage } from '@/components/multiplayer/SquadHUD';
 import { SquadHubDialog } from '@/components/multiplayer/SquadHubDialog';
 import { IntroTimeJump } from './IntroTimeJump';
 import { MuseumCanvas3D } from './MuseumCanvas3D';
@@ -80,8 +80,13 @@ export function MuseumExperience({
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [timeWarpYear, setTimeWarpYear] = useState(2046);
   const [simState, setSimState] = useState<LifeSimState>(() => createInitialLifeSimState());
-  const [playerPos, setPlayerPos] = useState({ x: 0, z: 5.2 });
+  const [playerPos, setPlayerPos] = useState({ x: localPlayer.x, z: 5.2 });
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // Clear activeDefi flag immediately when entering/returning to the Museum
+  useEffect(() => {
+    updateLocalPose({ activeDefi: null, viewMode });
+  }, [updateLocalPose, viewMode]);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -371,6 +376,26 @@ export function MuseumExperience({
           </div>
         </div>
 
+        <SquadLiveRosterStrip
+          locale={locale}
+          dict={dict}
+          onOpenHub={() => setSquadOpen(true)}
+          onWarpToPeer={(peer) => {
+            if (peer.activeDefi) {
+              router.push(`/${locale}/defis/${peer.activeDefi}`);
+              return;
+            }
+            setViewMode('3d');
+            window.setTimeout(() => {
+              engineRef.current?.teleportTo(
+                peer.x - Math.sin(peer.yaw) * 1.35,
+                peer.z - Math.cos(peer.yaw) * 1.35,
+                peer.yaw,
+              );
+            }, 90);
+          }}
+        />
+
         {/* Row 2: Quick-Jump Hall Pills + Time-Warp Slider (Desktop & Tablet) */}
         {viewMode === '3d' ? (
           <div className="pointer-events-auto hidden md:flex [@media(max-height:500px)]:hidden flex-wrap items-center gap-1.5 w-fit">
@@ -449,6 +474,7 @@ export function MuseumExperience({
         <div className="w-full h-[calc(100dvh-74px)] sm:h-dvh">
           <MuseumCanvas3D
             locale={locale}
+            initialX={localPlayer.x}
             localSuitColor={localPlayer.color}
             remotePlayers={peers}
             onEngineReady={(eng) => {
@@ -693,7 +719,11 @@ export function MuseumExperience({
           }
           setViewMode('3d');
           window.setTimeout(() => {
-            engineRef.current?.teleportTo(peer.x, peer.z, peer.yaw);
+            engineRef.current?.teleportTo(
+              peer.x - Math.sin(peer.yaw) * 1.35,
+              peer.z - Math.cos(peer.yaw) * 1.35,
+              peer.yaw,
+            );
           }, 90);
         }}
       />

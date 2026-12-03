@@ -7,7 +7,7 @@ import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import { useMuseum } from '@/store/MuseumContext';
 import { useSquad } from '@/multiplayer/SquadContext';
-import type { TacticalPing } from '@/multiplayer/types';
+import type { SquadPlayerState, TacticalPing } from '@/multiplayer/types';
 import { M3Button } from '@/components/m3/M3Button';
 import { M3Icon } from '@/components/m3/M3Icon';
 
@@ -29,8 +29,8 @@ export function formatPingMessage(ping: TacticalPing, locale: Locale, dict: Dict
 }
 
 /**
- * Compact top HUD Co-Op Squad Pill + Collapsible Tactical Comms Bar
- * + Non-intrusive Auto-Translated Ping Notification Banner.
+ * Top HUD Co-Op Entry Button: always displays a clear label ("Co-Op" / "جماعي")
+ * plus live player count & room code when connected.
  */
 export function SquadHUDButton({
   dict,
@@ -50,8 +50,8 @@ export function SquadHUDButton({
     const el = dotsRef.current;
     if (!el || motionPaused) return;
     animate(el, {
-      scale: [0.85, 1.12, 1],
-      duration: 420,
+      scale: [0.85, 1.15, 1],
+      duration: 400,
       ease: 'out(3)',
     });
   }, [peers.length, motionPaused]);
@@ -62,6 +62,14 @@ export function SquadHUDButton({
       onClick={onOpenHub}
       aria-label={dict.squad.buttonLabel}
       className="m3-btn m3-btn--elevated !min-h-[42px] !px-3 gap-2"
+      style={
+        isConnected
+          ? {
+              borderColor: 'var(--md-sys-color-secondary)',
+              boxShadow: '0 0 14px var(--chronos-glow-secondary)',
+            }
+          : undefined
+      }
     >
       <M3Icon name="groups" size={20} />
       <span ref={dotsRef} className="inline-flex items-center gap-1" aria-hidden="true">
@@ -78,7 +86,10 @@ export function SquadHUDButton({
         ))}
       </span>
       <span className="m3-label-large hidden xl:inline">
-        {isConnected ? `${totalOnline} ${dict.squad.onlineLabel}` : dict.squad.soloLabel}
+        {isConnected ? `${totalOnline}/8 ${dict.squad.onlineLabel}` : dict.squad.buttonLabel}
+      </span>
+      <span className="m3-label-large xl:hidden">
+        {isConnected ? `${totalOnline}/8` : dict.squad.shortLabel}
       </span>
       {isConnected && roomCode ? (
         <span
@@ -92,6 +103,80 @@ export function SquadHUDButton({
         </span>
       ) : null}
     </button>
+  );
+}
+
+/**
+ * Compact non-blocking live teammate pills under top-start HUD when connected,
+ * allowing 1-click warp directly to any online friend without opening a dialog.
+ */
+export function SquadLiveRosterStrip({
+  locale,
+  dict,
+  onOpenHub,
+  onWarpToPeer,
+}: {
+  locale: Locale;
+  dict: Dictionary;
+  onOpenHub: () => void;
+  onWarpToPeer: (peer: SquadPlayerState) => void;
+}) {
+  const { connectionMode, roomCode, peers } = useSquad();
+  const isConnected = connectionMode === 'cloudflare-ws' || connectionMode === 'local-broadcast';
+  if (!isConnected) return null;
+
+  return (
+    <div className="pointer-events-auto hidden sm:flex [@media(max-height:500px)]:hidden flex-wrap items-center gap-1.5 m3-surface-glass rounded-full px-3 py-1 w-fit">
+      <button
+        type="button"
+        onClick={onOpenHub}
+        className="flex items-center gap-1.5 border-0 bg-transparent cursor-pointer px-1.5 py-0.5 m3-label-medium"
+        style={{ color: 'var(--md-sys-color-secondary)' }}
+      >
+        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+        <span>{roomCode}</span>
+      </button>
+
+      {peers.length === 0 ? (
+        <button
+          type="button"
+          onClick={onOpenHub}
+          className="px-2.5 py-0.5 rounded-full border-0 cursor-pointer m3-label-medium"
+          style={{
+            backgroundColor: 'var(--md-sys-color-surface-container-highest)',
+            color: 'var(--md-sys-color-on-surface)',
+          }}
+        >
+          {dict.squad.aloneChip}
+        </button>
+      ) : (
+        peers.slice(0, 4).map((p) => {
+          const loc = p.activeDefi
+            ? `🎮 ${p.activeDefi}`
+            : p.zone === 'rotunda'
+              ? dict.hud.rotundaName
+              : getHallById(p.zone)?.title[locale]?.split(',')[0] ?? p.zone;
+
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => onWarpToPeer(p)}
+              title={dict.squad.joinTeammateBtn}
+              className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border-0 cursor-pointer m3-label-medium transition-transform hover:scale-105"
+              style={{
+                backgroundColor: 'var(--md-sys-color-secondary-container)',
+                color: 'var(--md-sys-color-on-secondary-container)',
+              }}
+            >
+              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: p.color }} />
+              <span className="max-w-[90px] truncate">{p.name}</span>
+              <span className="opacity-75 hidden md:inline">• {loc}</span>
+            </button>
+          );
+        })
+      )}
+    </div>
   );
 }
 
@@ -131,28 +216,37 @@ export function SquadTacticalOverlay({
       {/* Tactical Comms Trigger + Collapsible Pill Bar */}
       <div className="pointer-events-none fixed bottom-24 lg:bottom-20 end-3 sm:end-5 z-25 flex flex-col items-end gap-2 [@media(max-height:500px)]:hidden">
         {barExpanded ? (
-          <div className="pointer-events-auto m3-surface-glass rounded-3xl p-2 flex flex-wrap justify-end gap-1.5 max-w-[320px]">
+          <div className="pointer-events-auto m3-surface-glass rounded-3xl p-2 flex flex-wrap justify-end gap-1.5 max-w-[330px]">
             <M3Button
               variant="tonal"
               icon="radar"
-              onClick={() => sendTacticalPing('come_here')}
-              className="!min-h-[36px] !px-3 m3-label-medium"
+              onClick={() => {
+                sendTacticalPing('come_here');
+                setBarExpanded(false);
+              }}
+              className="!min-h-[38px] !px-3.5 m3-label-medium"
             >
               {dict.squad.pingComeHere}
             </M3Button>
             <M3Button
               variant="tonal"
               icon="sparkle"
-              onClick={() => sendTacticalPing('restore_hall')}
-              className="!min-h-[36px] !px-3 m3-label-medium"
+              onClick={() => {
+                sendTacticalPing('restore_hall');
+                setBarExpanded(false);
+              }}
+              className="!min-h-[38px] !px-3.5 m3-label-medium"
             >
               {dict.squad.pingRestoreHall}
             </M3Button>
             <M3Button
               variant="tonal"
               icon="extension"
-              onClick={() => sendTacticalPing('join_portals', { x: 0, z: 4.5, hallId: 'rotunda' })}
-              className="!min-h-[36px] !px-3 m3-label-medium"
+              onClick={() => {
+                sendTacticalPing('join_portals', { x: 0, z: 4.5, hallId: 'rotunda' });
+                setBarExpanded(false);
+              }}
+              className="!min-h-[38px] !px-3.5 m3-label-medium"
             >
               {dict.squad.pingJoinPortals}
             </M3Button>
@@ -162,8 +256,9 @@ export function SquadTacticalOverlay({
               onClick={() => {
                 onWaveLocal();
                 sendEmote('wave');
+                setBarExpanded(false);
               }}
-              className="!min-h-[36px] !px-3 m3-label-medium"
+              className="!min-h-[38px] !px-3.5 m3-label-medium"
             >
               {dict.squad.emoteWave}
             </M3Button>

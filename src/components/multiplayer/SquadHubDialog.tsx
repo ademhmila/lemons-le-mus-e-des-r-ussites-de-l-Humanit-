@@ -68,17 +68,31 @@ export function SquadHubDialog({
     };
   }, []);
 
-  const activeRoom = roomCode ?? (roomInput.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16) || 'NUIT26');
+  const activeRoom =
+    roomCode ??
+    (roomInput
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '')
+      .slice(0, 16) ||
+      'NUIT26');
 
-  const getInviteUrl = () => {
+  const getInviteUrl = (forGuestTest = false) => {
     if (typeof window === 'undefined') return '';
     const u = new URL(window.location.href);
     u.searchParams.set('room', activeRoom);
+    if (forGuestTest) u.searchParams.set('guest', '1');
+    else u.searchParams.delete('guest');
     return u.toString();
   };
 
   const handleSaveAndJoin = (targetCode?: string) => {
-    const code = (targetCode ?? roomInput).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16) || 'PUBLIC';
+    const code =
+      (targetCode ?? roomInput)
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]/g, '')
+        .slice(0, 16) || 'PUBLIC';
     setLocalIdentity(nameInput, selectedColor);
     setRoomInput(code);
     connectRoom(code);
@@ -92,7 +106,7 @@ export function SquadHubDialog({
   };
 
   const handleCopyInvite = async () => {
-    const url = getInviteUrl();
+    const url = getInviteUrl(false);
     if (!url) return;
     if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
 
@@ -121,28 +135,25 @@ export function SquadHubDialog({
   return (
     <M3Dialog open={open} onClose={onClose} title={dict.squad.title} closeLabel={dict.squad.close}>
       <div className="flex flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="m3-body-medium opacity-85 m-0 flex-1">{dict.squad.subtitle}</p>
-          {isConnected ? (
-            <span
-              className="px-3 py-1 rounded-full m3-label-medium shrink-0"
+        <p className="m3-body-medium opacity-85 m-0">{dict.squad.subtitle}</p>
+
+        {/* Friendly 1 -> 2 -> 3 Onboarding Strip */}
+        <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2 m-0 p-0 list-none">
+          {[dict.squad.step1, dict.squad.step2, dict.squad.step3].map((stepText, idx) => (
+            <li
+              key={idx}
+              className="px-3 py-2 rounded-2xl m3-label-medium"
               style={{
-                backgroundColor:
-                  connectionMode === 'cloudflare-ws'
-                    ? 'var(--md-sys-color-secondary-container)'
-                    : 'var(--md-sys-color-tertiary-container)',
-                color:
-                  connectionMode === 'cloudflare-ws'
-                    ? 'var(--md-sys-color-on-secondary-container)'
-                    : 'var(--md-sys-color-on-tertiary-container)',
+                backgroundColor: 'var(--md-sys-color-surface-container-low)',
+                border: '1px solid var(--md-sys-color-outline-variant)',
               }}
             >
-              {connectionMode === 'cloudflare-ws' ? dict.squad.wsBadge : dict.squad.localBadge}
-            </span>
-          ) : null}
-        </div>
+              {stepText}
+            </li>
+          ))}
+        </ol>
 
-        {/* Identity Section */}
+        {/* Step 1: Explorer Name & Suit Color */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="m3-field">
             <span className="m3-label-large">{dict.squad.nameLabel}</span>
@@ -173,7 +184,7 @@ export function SquadHubDialog({
                       setSelectedColor(c.hex);
                       setLocalIdentity(nameInput, c.hex);
                     }}
-                    className="w-9 h-9 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform"
+                    className="w-10 h-10 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform"
                     style={{
                       backgroundColor: c.hex,
                       borderColor: active ? '#ffffff' : 'transparent',
@@ -189,98 +200,137 @@ export function SquadHubDialog({
           </div>
         </div>
 
-        {/* Room Join / Create Controls */}
-        <div
-          className="p-4 rounded-2xl flex flex-col gap-3"
-          style={{
-            backgroundColor: 'var(--md-sys-color-surface-container-low)',
-            border: '1px solid var(--md-sys-color-outline-variant)',
-          }}
-        >
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="m3-field flex-1 min-w-[150px]">
-              <span className="m3-label-medium">{dict.squad.roomCodeLabel}</span>
-              <input
-                type="text"
-                maxLength={16}
-                value={roomInput}
-                onChange={(e) => setRoomInput(e.target.value.toUpperCase())}
-                className="m3-input uppercase font-semibold tracking-wider"
-              />
-            </label>
-            <M3Button variant="filled" icon="groups" onClick={() => handleSaveAndJoin()}>
-              {dict.squad.joinBtn}
-            </M3Button>
-            {isConnected ? (
-              <M3Button variant="outlined" onClick={disconnectRoom}>
-                {dict.squad.leaveBtn}
-              </M3Button>
-            ) : null}
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <M3Button
-              variant="tonal"
-              icon="radar"
-              onClick={() => handleSaveAndJoin('PUBLIC')}
-              className="!min-h-[38px] !px-3.5"
-            >
-              {dict.squad.publicLobbyBtn}
-            </M3Button>
-            <M3Button
-              variant="tonal"
-              icon="add"
-              onClick={handleCreateRandomRoom}
-              className="!min-h-[38px] !px-3.5"
-            >
-              {dict.squad.newRoomBtn}
-            </M3Button>
-          </div>
-
-          {/* Invite Link & Copy (follows modern-web-guidance copy-button) */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="relative inline-flex items-center gap-2">
-              <M3Button
-                variant="elevated"
-                icon={copyState === 'copied' ? 'check' : 'content_copy'}
-                onClick={handleCopyInvite}
-                className="!min-h-[38px] !px-3.5"
-              >
-                {dict.squad.copyInviteBtn}
-              </M3Button>
-              <span
-                role="status"
-                className={`m3-label-medium px-2.5 py-1 rounded-full transition-opacity duration-150 ${
-                  copyState === 'idle' ? 'opacity-0 pointer-events-none' : 'opacity-100'
-                }`}
-                style={{
-                  backgroundColor: 'var(--md-sys-color-secondary-container)',
-                  color: 'var(--md-sys-color-on-secondary-container)',
-                }}
-              >
-                {copyState === 'copied'
-                  ? dict.squad.copiedText
-                  : copyState === 'failed'
-                    ? dict.squad.copyFailedText
-                    : ''}
-              </span>
-            </span>
-
-            <M3Button
-              variant="text"
-              icon="open_in_new"
-              onClick={() => {
-                if (!isConnected) handleSaveAndJoin(activeRoom);
-                window.open(getInviteUrl(), '_blank', 'noopener,noreferrer');
+        {/* Step 2: Crystal-Clear Connection Cards OR Active Connected Banner */}
+        {!isConnected ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Option A: 1-Click Public Lobby */}
+            <div
+              className="p-4 rounded-2xl flex flex-col justify-between gap-3"
+              style={{
+                backgroundColor: 'var(--md-sys-color-surface-container-low)',
+                border: '1px solid var(--md-sys-color-secondary)',
               }}
-              className="!min-h-[38px]"
             >
-              {dict.squad.openSecondTabBtn}
-            </M3Button>
-          </div>
-        </div>
+              <div>
+                <h3 className="m3-title-medium m-0 mb-1">{dict.squad.publicCardTitle}</h3>
+                <p className="m3-body-medium opacity-80 m-0">{dict.squad.publicCardDesc}</p>
+              </div>
+              <M3Button variant="filled" icon="radar" onClick={() => handleSaveAndJoin('PUBLIC')}>
+                {dict.squad.publicLobbyBtn}
+              </M3Button>
+            </div>
 
-        {/* Squad Roster */}
+            {/* Option B: Private Room Code Form */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSaveAndJoin();
+              }}
+              className="p-4 rounded-2xl flex flex-col justify-between gap-3"
+              style={{
+                backgroundColor: 'var(--md-sys-color-surface-container-low)',
+                border: '1px solid var(--md-sys-color-outline-variant)',
+              }}
+            >
+              <div>
+                <h3 className="m3-title-medium m-0 mb-1">{dict.squad.privateCardTitle}</h3>
+                <p className="m3-body-medium opacity-80 m-0 mb-2">{dict.squad.privateCardDesc}</p>
+                <label className="m3-field">
+                  <span className="visually-hidden">{dict.squad.roomCodeLabel}</span>
+                  <input
+                    type="text"
+                    maxLength={16}
+                    value={roomInput}
+                    onChange={(e) => setRoomInput(e.target.value.toUpperCase())}
+                    placeholder="NUIT26"
+                    className="m3-input uppercase font-semibold tracking-wider"
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <M3Button type="submit" variant="tonal" icon="groups" className="flex-1">
+                  {dict.squad.joinBtn}
+                </M3Button>
+                <M3Button type="button" variant="outlined" icon="add" onClick={handleCreateRandomRoom}>
+                  {dict.squad.newRoomBtn}
+                </M3Button>
+              </div>
+            </form>
+          </div>
+        ) : (
+          <div
+            className="p-4 rounded-2xl flex flex-col gap-3"
+            style={{
+              backgroundColor: 'var(--md-sys-color-surface-container-low)',
+              border: '2px solid var(--md-sys-color-secondary)',
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="w-3 h-3 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+                <div>
+                  <p className="m3-label-medium opacity-75 m-0">{dict.squad.activeRoomLabel}</p>
+                  <p className="m3-title-large m-0 tracking-wider">{roomCode}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span
+                  className="px-3 py-1 rounded-full m3-label-medium"
+                  style={{
+                    backgroundColor: 'var(--md-sys-color-secondary-container)',
+                    color: 'var(--md-sys-color-on-secondary-container)',
+                  }}
+                >
+                  {connectionMode === 'cloudflare-ws' ? dict.squad.wsBadge : dict.squad.localBadge}
+                </span>
+                <M3Button variant="outlined" onClick={disconnectRoom} className="!min-h-[38px] !px-3.5">
+                  {dict.squad.leaveBtn}
+                </M3Button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="relative inline-flex items-center gap-2">
+                <M3Button
+                  variant="elevated"
+                  icon={copyState === 'copied' ? 'check' : 'content_copy'}
+                  onClick={handleCopyInvite}
+                  className="!min-h-[40px] !px-3.5"
+                >
+                  {dict.squad.copyInviteBtn}
+                </M3Button>
+                <span
+                  role="status"
+                  className={`m3-label-medium px-2.5 py-1 rounded-full transition-opacity duration-150 ${
+                    copyState === 'idle' ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                  }`}
+                  style={{
+                    backgroundColor: 'var(--md-sys-color-secondary-container)',
+                    color: 'var(--md-sys-color-on-secondary-container)',
+                  }}
+                >
+                  {copyState === 'copied'
+                    ? dict.squad.copiedText
+                    : copyState === 'failed'
+                      ? dict.squad.copyFailedText
+                      : ''}
+                </span>
+              </span>
+
+              <M3Button
+                variant="tonal"
+                icon="open_in_new"
+                onClick={() => window.open(getInviteUrl(true), '_blank', 'noopener,noreferrer')}
+                className="!min-h-[40px]"
+              >
+                {dict.squad.openSecondTabBtn}
+              </M3Button>
+            </div>
+          </div>
+        )}
+
+        {/* Step 3: Live Squad Roster */}
         <div>
           <h3 className="m3-title-medium m-0 mb-2.5">
             {dict.squad.rosterTitle} ({allRoster.length}/8)
@@ -322,7 +372,7 @@ export function SquadHubDialog({
                         onWarpToPeer(p);
                         onClose();
                       }}
-                      className="!min-h-[34px] !px-3"
+                      className="!min-h-[36px] !px-3.5"
                     >
                       {dict.squad.joinTeammateBtn}
                     </M3Button>
