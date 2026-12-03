@@ -51,6 +51,7 @@ export class MuseumEngine {
       theme: ThemeMode;
       quality: QualityTier;
       motionPaused: boolean;
+      initialX?: number;
       restoredIds: string[];
       ephemeralExhibits: ExhibitItem[];
       callbacks: EngineCallbacks;
@@ -103,7 +104,8 @@ export class MuseumEngine {
     }
 
     this.explorer = new ExplorerCharacter();
-    this.explorer.group.position.set(0, 0, 5.2);
+    const startX = typeof options.initialX === 'number' && Number.isFinite(options.initialX) ? options.initialX : 0;
+    this.explorer.group.position.set(startX, 0, 5.2);
     this.explorer.setYawInstant(Math.PI);
     this.scene.add(this.explorer.group);
 
@@ -353,7 +355,7 @@ export class MuseumEngine {
       this.playerY,
       curSprint,
     );
-    this.remoteSquad.update(dt, this.motionPaused);
+    this.remoteSquad.update(dt, this.motionPaused, px, pz);
     this.builder.updateAnimations(this.elapsed, dt, this.motionPaused, px, pz);
     this.cameraRig.update(
       this.camera,

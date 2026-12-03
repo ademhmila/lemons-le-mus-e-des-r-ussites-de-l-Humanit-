@@ -160,13 +160,24 @@ export class RemoteSquadManager {
     this.beacon = null;
   }
 
-  public update(dt: number, motionPaused: boolean) {
+  public update(dt: number, motionPaused: boolean, localX = 0, localZ = 5.2) {
     const posLerp = Math.min(1, dt * 10);
-    for (const entry of this.entries.values()) {
+    for (const [id, entry] of this.entries.entries()) {
       if (!entry.character.group.visible) continue;
       const cur = entry.character.group.position;
-      const dx = entry.targetX - cur.x;
-      const dz = entry.targetZ - cur.z;
+
+      // Personal-space visual separation so two teammates at identical coordinates stand side-by-side cleanly
+      let desiredX = entry.targetX;
+      let desiredZ = entry.targetZ;
+      const dLocal = Math.hypot(desiredX - localX, desiredZ - localZ);
+      if (dLocal < 0.9) {
+        const angle = ((id.charCodeAt(0) * 1.7 + id.charCodeAt(1) * 0.9) % (Math.PI * 2));
+        desiredX += Math.cos(angle) * 1.05;
+        desiredZ += Math.sin(angle) * 1.05;
+      }
+
+      const dx = desiredX - cur.x;
+      const dz = desiredZ - cur.z;
       const dist = Math.hypot(dx, dz);
 
       cur.x += dx * posLerp;

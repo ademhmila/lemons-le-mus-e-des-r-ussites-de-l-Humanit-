@@ -11,6 +11,7 @@ import { M3Button } from '@/components/m3/M3Button';
 
 interface MuseumCanvas3DProps {
   locale: Locale;
+  initialX?: number;
   localSuitColor?: string;
   remotePlayers?: SquadPlayerState[];
   onEngineReady: (engine: MuseumEngine | null) => void;
@@ -29,6 +30,7 @@ interface MuseumCanvas3DProps {
 
 export function MuseumCanvas3D({
   locale,
+  initialX = 0,
   localSuitColor,
   remotePlayers,
   onEngineReady,
@@ -78,6 +80,7 @@ export function MuseumCanvas3D({
         theme,
         quality,
         motionPaused,
+        initialX,
         restoredIds,
         ephemeralExhibits,
         callbacks: {

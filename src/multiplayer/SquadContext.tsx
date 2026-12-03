@@ -117,37 +117,47 @@ export function SquadProvider({
   const defiListenersRef = useRef<Set<(ev: DefiSquadEvent) => void>>(new Set());
   const pingTimeoutRef = useRef<number | null>(null);
 
-  // Initialize per-tab ID & saved callsign/suit color, plus ?room=CODE auto-join
+  // Always generate a unique in-memory instance ID per tab so Duplicate Tab / window.open never collide
   useEffect(() => {
-    let tabId = '';
+    const instanceId = createRandomId();
+    let isGuestTest = false;
+    let qRoom: string | null = null;
     try {
-      tabId = sessionStorage.getItem('chronos2046_tab_id') ?? '';
-      if (!tabId) {
-        tabId = createRandomId();
-        sessionStorage.setItem('chronos2046_tab_id', tabId);
-      }
-    } catch {
-      tabId = createRandomId();
-    }
-
-    let savedName = `Nuit-${tabId.replace(/-/g, '').slice(-4).toUpperCase()}`;
-    let savedColor: string = SUIT_COLORS[tabId.charCodeAt(0) % SUIT_COLORS.length].hex;
-    try {
-      const raw = localStorage.getItem(PROFILE_KEY);
-      if (raw) {
-        const p = JSON.parse(raw) as { name?: string; color?: string };
-        if (p.name) savedName = p.name;
-        if (p.color) savedColor = p.color;
-      }
+      const params = new URLSearchParams(window.location.search);
+      isGuestTest = params.get('guest') === '1';
+      qRoom = params.get('room');
     } catch {
       // Ignore
     }
 
+    const shortCode = instanceId.replace(/-/g, '').slice(-4).toUpperCase();
+    let savedName = isGuestTest ? `Ami-${shortCode}` : `Nuit-${shortCode}`;
+    let savedColor: string = SUIT_COLORS[(instanceId.charCodeAt(0) + (isGuestTest ? 2 : 0)) % SUIT_COLORS.length].hex;
+
+    if (!isGuestTest) {
+      try {
+        const raw = localStorage.getItem(PROFILE_KEY);
+        if (raw) {
+          const p = JSON.parse(raw) as { name?: string; color?: string };
+          if (p.name) savedName = p.name;
+          if (p.color) savedColor = p.color;
+        }
+      } catch {
+        // Ignore
+      }
+    }
+
+    // Spread players slightly around the Rotunda entrance so spawning never stacks avatars on exact (0, 5.2)
+    const hashSeed = (instanceId.charCodeAt(0) * 31 + instanceId.charCodeAt(1)) % 7;
+    const spawnOffsetX = Number(((hashSeed - 3) * 0.55).toFixed(2));
+
     const hydratedPlayer: SquadPlayerState = {
       ...localPlayerRef.current,
-      id: tabId,
+      id: instanceId,
       name: savedName,
       color: savedColor,
+      x: spawnOffsetX,
+      z: 5.2,
       locale,
       updatedAt: Date.now(),
     };
@@ -236,8 +246,6 @@ export function SquadProvider({
     // Auto-join ?room=CODE if present in URL or saved in session
     let autoRoom: string | null = null;
     try {
-      const params = new URLSearchParams(window.location.search);
-      const qRoom = params.get('room');
       if (qRoom) {
         autoRoom = qRoom.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16);
         sessionStorage.setItem(ROOM_KEY, autoRoom);
@@ -261,18 +269,18 @@ export function SquadProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep locale, viewMode & zone synced automatically in player state
+  // Keep locale, viewMode & zone synced automatically using latest ref (never overwriting x/z!)
   useEffect(() => {
-    setLocalPlayer((prev) => {
-      const next: SquadPlayerState = {
-        ...prev,
-        locale,
-        viewMode,
-        zone: activeHallId,
-      };
-      clientRef.current?.sendMove(next);
-      return next;
-    });
+    const next: SquadPlayerState = {
+      ...localPlayerRef.current,
+      locale,
+      viewMode,
+      zone: activeHallId,
+      updatedAt: Date.now(),
+    };
+    localPlayerRef.current = next;
+    setLocalPlayer(next);
+    clientRef.current?.sendMove(next);
   }, [locale, viewMode, activeHallId]);
 
   const setLocalIdentity = useCallback((name: string, color: string) => {
@@ -282,11 +290,15 @@ export function SquadProvider({
     } catch {
       // Ignore
     }
-    setLocalPlayer((prev) => {
-      const next = { ...prev, name: cleanName, color };
-      clientRef.current?.sendMove(next);
-      return next;
-    });
+    const next: SquadPlayerState = {
+      ...localPlayerRef.current,
+      name: cleanName,
+      color,
+      updatedAt: Date.now(),
+    };
+    localPlayerRef.current = next;
+    setLocalPlayer(next);
+    clientRef.current?.sendMove(next);
   }, []);
 
   const connectRoom = useCallback((rawCode: string) => {

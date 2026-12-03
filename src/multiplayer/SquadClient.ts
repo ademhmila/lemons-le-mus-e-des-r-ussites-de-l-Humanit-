@@ -27,9 +27,11 @@ export interface SquadClientHandlers {
 }
 
 /**
- * Dual-transport Co-Op client:
- * 1) Primary: Cloudflare Workers + Durable Objects WebSocket (`/api/ws?room=CODE`).
- * 2) Automatic Fallback: `BroadcastChannel` multi-tab sync when running Next.js dev/offline.
+ * Resilient 3-Tier Co-Op Client:
+ * 1) Same-origin Edge WebSocket (`/api/ws?room=CODE` on Cloudflare Workers / Wrangler).
+ * 2) Local Dev WebSocket Relay (`ws://<hostname>:3001/api/ws?room=CODE` during `next dev` & LAN).
+ * 3) Offline/Static Fallback (`BroadcastChannel` across tabs).
+ * Includes trailing move flush + 2.5s heartbeat so stop/exit states never go stale.
  */
 export class SquadClient {
   private ws: WebSocket | null = null;
@@ -38,10 +40,14 @@ export class SquadClient {
   private roomCode: string | null = null;
   private localPlayer: SquadPlayerState | null = null;
   private handlers: SquadClientHandlers;
+
   private lastMoveSentAt = 0;
   private lastPoseKey = '';
-  private closedExplicitly = false;
+  private pendingMovePose: SquadPlayerState | null = null;
+  private flushTimerId: number | null = null;
+  private heartbeatTimerId: number | null = null;
   private connectTimeoutId: number | null = null;
+  private closedExplicitly = false;
 
   constructor(handlers: SquadClientHandlers) {
     this.handlers = handlers;
@@ -60,38 +66,62 @@ export class SquadClient {
 
     if (typeof window === 'undefined') return;
 
+    const candidates: string[] = [];
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${proto}//${window.location.host}/api/ws?room=${encodeURIComponent(roomCode)}`;
+    candidates.push(`${proto}//${window.location.host}/api/ws?room=${encodeURIComponent(roomCode)}`);
 
-    let opened = false;
+    if (window.location.protocol === 'http:' && window.location.port !== '3001') {
+      candidates.push(`ws://${window.location.hostname}:3001/api/ws?room=${encodeURIComponent(roomCode)}`);
+    }
+
+    this.tryCandidate(candidates, 0, roomCode);
+  }
+
+  private tryCandidate(candidates: string[], index: number, roomCode: string) {
+    if (this.closedExplicitly) return;
+    if (index >= candidates.length) {
+      this.startLocalBroadcastFallback(roomCode);
+      return;
+    }
+
+    const wsUrl = candidates[index];
+    let settled = false;
+
     try {
       const sock = new WebSocket(wsUrl);
       this.ws = sock;
 
-      this.connectTimeoutId = window.setTimeout(() => {
-        if (!opened && !this.closedExplicitly) {
-          try {
-            sock.close();
-          } catch {
-            // Ignore
-          }
-          this.ws = null;
-          this.startLocalBroadcastFallback(roomCode);
+      const failOver = () => {
+        if (settled || this.closedExplicitly) return;
+        settled = true;
+        if (this.connectTimeoutId !== null) {
+          clearTimeout(this.connectTimeoutId);
+          this.connectTimeoutId = null;
         }
-      }, 2400);
+        try {
+          sock.close();
+        } catch {
+          // Ignore
+        }
+        if (this.ws === sock) this.ws = null;
+        this.tryCandidate(candidates, index + 1, roomCode);
+      };
+
+      this.connectTimeoutId = window.setTimeout(failOver, 1150);
 
       sock.addEventListener('open', () => {
         if (this.closedExplicitly) {
           sock.close();
           return;
         }
-        opened = true;
+        settled = true;
         if (this.connectTimeoutId !== null) {
           clearTimeout(this.connectTimeoutId);
           this.connectTimeoutId = null;
         }
         this.setMode('cloudflare-ws');
         this.sendRaw({ type: 'join', player: this.localPlayer });
+        this.startHeartbeat();
       });
 
       sock.addEventListener('message', (ev) => {
@@ -99,26 +129,18 @@ export class SquadClient {
         this.handleIncomingJson(ev.data);
       });
 
-      sock.addEventListener('error', () => {
-        if (!opened && !this.closedExplicitly) {
-          if (this.connectTimeoutId !== null) {
-            clearTimeout(this.connectTimeoutId);
-            this.connectTimeoutId = null;
-          }
-          this.ws = null;
-          this.startLocalBroadcastFallback(roomCode);
-        }
-      });
+      sock.addEventListener('error', failOver);
 
       sock.addEventListener('close', () => {
-        if (!opened && !this.closedExplicitly && this.mode === 'connecting') {
-          this.startLocalBroadcastFallback(roomCode);
+        if (!settled) {
+          failOver();
         } else if (!this.closedExplicitly && this.mode === 'cloudflare-ws') {
+          this.stopHeartbeat();
           this.setMode('disconnected');
         }
       });
     } catch {
-      this.startLocalBroadcastFallback(roomCode);
+      this.tryCandidate(candidates, index + 1, roomCode);
     }
   }
 
@@ -133,6 +155,7 @@ export class SquadClient {
     const channel = new BroadcastChannel(`chronos2046_squad_${roomCode}`);
     this.bc = channel;
     this.setMode('local-broadcast');
+    this.startHeartbeat();
 
     channel.onmessage = (ev) => {
       const msg = ev.data as Record<string, unknown> | null;
@@ -142,7 +165,6 @@ export class SquadClient {
       if (msg.type === 'bc_hello' && msg.player) {
         const remote = msg.player as SquadPlayerState;
         this.handlers.onPlayerJoined?.(remote);
-        // Reply with our current pose so the newcomer sees us immediately
         if (this.localPlayer) {
           channel.postMessage({
             _sender: this.localPlayer.id,
@@ -165,12 +187,35 @@ export class SquadClient {
     }
   }
 
+  private startHeartbeat() {
+    this.stopHeartbeat();
+    if (typeof window === 'undefined') return;
+    this.heartbeatTimerId = window.setInterval(() => {
+      if (!this.localPlayer || this.closedExplicitly) return;
+      this.dispatchPose(this.localPlayer);
+    }, 2500);
+  }
+
+  private stopHeartbeat() {
+    if (this.heartbeatTimerId !== null) {
+      clearInterval(this.heartbeatTimerId);
+      this.heartbeatTimerId = null;
+    }
+  }
+
   public disconnect() {
     this.closedExplicitly = true;
+    this.stopHeartbeat();
     if (this.connectTimeoutId !== null) {
       clearTimeout(this.connectTimeoutId);
       this.connectTimeoutId = null;
     }
+    if (this.flushTimerId !== null) {
+      clearTimeout(this.flushTimerId);
+      this.flushTimerId = null;
+    }
+    this.pendingMovePose = null;
+
     if (this.ws) {
       try {
         this.ws.close(1000, 'leave');
@@ -206,11 +251,32 @@ export class SquadClient {
     if (key === this.lastPoseKey) return;
 
     const now = performance.now();
-    if (now - this.lastMoveSentAt < 85) return;
+    const elapsed = now - this.lastMoveSentAt;
+    if (elapsed < 85) {
+      // Queue trailing pose so stop / activeDefi:null / color changes are NEVER dropped
+      this.pendingMovePose = pose;
+      if (this.flushTimerId === null && typeof window !== 'undefined') {
+        this.flushTimerId = window.setTimeout(() => {
+          this.flushTimerId = null;
+          if (this.pendingMovePose) {
+            const toFlush = this.pendingMovePose;
+            this.pendingMovePose = null;
+            this.lastMoveSentAt = performance.now();
+            this.lastPoseKey = `${toFlush.x.toFixed(2)},${toFlush.y.toFixed(2)},${toFlush.z.toFixed(2)},${toFlush.yaw.toFixed(2)},${toFlush.sprint ? 1 : 0},${toFlush.airborne ? 1 : 0},${toFlush.seated ? 1 : 0},${toFlush.zone},${toFlush.activeDefi ?? ''},${toFlush.viewMode},${toFlush.name},${toFlush.color}`;
+            this.dispatchPose(toFlush);
+          }
+        }, 90 - elapsed);
+      }
+      return;
+    }
 
+    this.pendingMovePose = null;
     this.lastMoveSentAt = now;
     this.lastPoseKey = key;
+    this.dispatchPose(pose);
+  }
 
+  private dispatchPose(pose: SquadPlayerState) {
     if (this.mode === 'cloudflare-ws') {
       this.sendRaw({ type: 'move', pose });
     } else if (this.bc && this.localPlayer) {
