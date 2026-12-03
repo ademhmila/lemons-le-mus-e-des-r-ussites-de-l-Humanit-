@@ -1,0 +1,177 @@
+export interface Dictionary {
+  brand: {
+    name: string;
+    subtitle: string;
+    edition: string;
+    tagline: string;
+  };
+  nav: {
+    museum: string;
+    timeline: string;
+    defis: string;
+    credits: string;
+    minimap: string;
+    propose: string;
+    accessibility: string;
+    skipToContent: string;
+    primaryLabel: string;
+  };
+  intro: {
+    badge: string;
+    promptLabel: string;
+    promptText: string;
+    jumpingText: string;
+    futureYear: string;
+    returnYear: string;
+    missionTitle: string;
+    missionBody: string;
+    enterButton: string;
+    skipButton: string;
+  };
+  hud: {
+    memoryCounter: string;
+    currentZone: string;
+    rotundaName: string;
+    mode3d: string;
+    mode2d: string;
+    switchModeTo2d: string;
+    switchModeTo3d: string;
+    guidedTour: string;
+    stopTour: string;
+    proposeSuccess: string;
+    miniMap: string;
+    interact: string;
+    inspectExhibit: string;
+    openPortal: string;
+    openEphemeral: string;
+    hallProgress: string;
+  };
+  controls: {
+    moveHint: string;
+    lookHint: string;
+    interactHint: string;
+    tourHint: string;
+    mapHint: string;
+    sprint: string;
+    resetCamera: string;
+    dpadLabel: string;
+    joystickLabel: string;
+    toggleDpad: string;
+    toggleJoystick: string;
+    up: string;
+    down: string;
+    left: string;
+    right: string;
+  };
+  exhibit: {
+    archiveBadge: string;
+    futureBadge: string;
+    ephemeralBadge: string;
+    restoredBadge: string;
+    fadingWarning: string;
+    impactLabel: string;
+    restoreHeading: string;
+    restoreSuccess: string;
+    restoreWrong: string;
+    close: string;
+    teleportHere: string;
+    byAuthor: string;
+  };
+  tour: {
+    guideName: string;
+    stepOf: string;
+    play: string;
+    pause: string;
+    prev: string;
+    next: string;
+    voiceOn: string;
+    voiceOff: string;
+    close: string;
+  };
+  ephemeral: {
+    title: string;
+    subtitle: string;
+    fieldTitle: string;
+    fieldYear: string;
+    fieldHall: string;
+    fieldAuthor: string;
+    fieldStory: string;
+    hintStory: string;
+    submit: string;
+    cancel: string;
+    createdToast: string;
+  };
+  minimap: {
+    title: string;
+    subtitle: string;
+    youAreHere: string;
+    teleportHint: string;
+    defiPortals: string;
+    close: string;
+  };
+  a11y: {
+    title: string;
+    close: string;
+    themeLabel: string;
+    themeDark: string;
+    themeLight: string;
+    contrastLabel: string;
+    contrastStandard: string;
+    contrastHigh: string;
+    fontSizeLabel: string;
+    dyslexiaLabel: string;
+    motionLabel: string;
+    motionRunning: string;
+    motionPaused: string;
+    viewModeLabel: string;
+    qualityLabel: string;
+    qualityHigh: string;
+    qualityBalanced: string;
+    qualityEco: string;
+    touchLayoutLabel: string;
+    touchSwapHands: string;
+  };
+  gallery2d: {
+    title: string;
+    subtitle: string;
+    searchPlaceholder: string;
+    filterAll: string;
+    filterRestored: string;
+    filterFading: string;
+    filterEphemeral: string;
+    ephemeralSectionTitle: string;
+    emptyResults: string;
+  };
+  timeline: {
+    title: string;
+    subtitle: string;
+    eraArchive: string;
+    eraFuture: string;
+    backToMuseum: string;
+  };
+  defis: {
+    hubTitle: string;
+    hubSubtitle: string;
+    slotLabel: string;
+    statusActive: string;
+    statusPlaceholder: string;
+    openDefi: string;
+    backToMuseum: string;
+    backToHub: string;
+    dropInTitle: string;
+    dropInSteps: string[];
+    errorTitle: string;
+    errorBody: string;
+    retry: string;
+  };
+  credits: {
+    title: string;
+    subtitle: string;
+    licenseTitle: string;
+    licenseBody: string;
+    stackTitle: string;
+    assetsTitle: string;
+    assetsBody: string;
+    backToMuseum: string;
+  };
+}

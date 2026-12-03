@@ -1,0 +1,18 @@
+@import "tailwindcss";
+@import "../styles/m3-tokens.css";
+@import "../styles/m3-typography.css";
+@import "../styles/m3-components.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-block-size: 100dvh;
+  overflow-x: hidden;
+}

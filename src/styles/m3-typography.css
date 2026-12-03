@@ -1,0 +1,100 @@
+/* Google Material 3 Type Scale with automatic Arabic RTL font switching */
+body {
+  font-family: var(--font-body), system-ui, -apple-system, sans-serif;
+  color: var(--md-sys-color-on-surface);
+  background-color: var(--md-sys-color-surface);
+  font-size: calc(1rem * var(--a11y-font-scale));
+  line-height: 1.5;
+}
+
+[dir='rtl'] body,
+[dir='rtl'] .m3-display-large,
+[dir='rtl'] .m3-display-medium,
+[dir='rtl'] .m3-headline-large,
+[dir='rtl'] .m3-headline-medium,
+[dir='rtl'] .m3-title-large,
+[dir='rtl'] .m3-title-medium,
+[dir='rtl'] .m3-body-large,
+[dir='rtl'] .m3-body-medium,
+[dir='rtl'] .m3-label-large,
+[dir='rtl'] .m3-label-medium {
+  font-family: var(--font-arabic), var(--font-body), system-ui, sans-serif;
+}
+
+.m3-display-large {
+  font-family: var(--font-display), var(--font-body), sans-serif;
+  font-size: calc(clamp(2.15rem, 4vw, 3.25rem) * var(--a11y-font-scale));
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.m3-display-medium {
+  font-family: var(--font-display), var(--font-body), sans-serif;
+  font-size: calc(clamp(1.75rem, 3vw, 2.5rem) * var(--a11y-font-scale));
+  line-height: 1.16;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.m3-headline-large {
+  font-family: var(--font-display), var(--font-body), sans-serif;
+  font-size: calc(clamp(1.5rem, 2.4vw, 2rem) * var(--a11y-font-scale));
+  line-height: 1.24;
+  font-weight: 600;
+}
+
+.m3-headline-medium {
+  font-family: var(--font-display), var(--font-body), sans-serif;
+  font-size: calc(clamp(1.25rem, 2vw, 1.625rem) * var(--a11y-font-scale));
+  line-height: 1.28;
+  font-weight: 600;
+}
+
+.m3-title-large {
+  font-family: var(--font-display), var(--font-body), sans-serif;
+  font-size: calc(1.25rem * var(--a11y-font-scale));
+  line-height: 1.32;
+  font-weight: 600;
+}
+
+.m3-title-medium {
+  font-size: calc(1rem * var(--a11y-font-scale));
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.m3-body-large {
+  font-size: calc(1rem * var(--a11y-font-scale));
+  line-height: 1.55;
+  font-weight: 400;
+}
+
+.m3-body-medium {
+  font-size: calc(0.875rem * var(--a11y-font-scale));
+  line-height: 1.5;
+  font-weight: 400;
+}
+
+.m3-label-large {
+  font-size: calc(0.875rem * var(--a11y-font-scale));
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+}
+
+.m3-label-medium {
+  font-size: calc(0.75rem * var(--a11y-font-scale));
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+}
+
+[dir='rtl'] .m3-display-large,
+[dir='rtl'] .m3-display-medium,
+[dir='rtl'] .m3-title-medium,
+[dir='rtl'] .m3-label-large,
+[dir='rtl'] .m3-label-medium {
+  letter-spacing: 0;
+}
