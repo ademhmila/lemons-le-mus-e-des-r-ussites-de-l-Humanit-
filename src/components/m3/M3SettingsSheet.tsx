@@ -53,6 +53,8 @@ export function M3SettingsSheet({ locale, dict }: { locale: Locale; dict: Dictio
     setViewMode,
     quality,
     setQuality,
+    timeWarpYear,
+    setTimeWarpYear,
     doorMode,
     setDoorMode,
     swapTouchControls,
@@ -119,6 +121,26 @@ export function M3SettingsSheet({ locale, dict }: { locale: Locale; dict: Dictio
                 label={q === 'high' ? dict.a11y.qualityHigh : q === 'balanced' ? dict.a11y.qualityBalanced : dict.a11y.qualityEco}
                 selected={quality === q}
                 onClick={() => setQuality(q)}
+              />
+            ))}
+          </Row>
+          <Row label={`${dict.hud.timeWarp}: 2006 – ${timeWarpYear}`}>
+            <input
+              type="range"
+              min={2006}
+              max={2046}
+              step={1}
+              value={timeWarpYear}
+              aria-label={`${dict.hud.timeWarp} (2006–2046)`}
+              onChange={(e) => setTimeWarpYear(Number(e.target.value))}
+              className="w-full accent-[var(--md-sys-color-primary)] cursor-pointer"
+            />
+            {[2006, 2026, 2038, 2046].map((yr) => (
+              <M3Chip
+                key={yr}
+                label={String(yr)}
+                selected={timeWarpYear === yr}
+                onClick={() => setTimeWarpYear(yr)}
               />
             ))}
           </Row>

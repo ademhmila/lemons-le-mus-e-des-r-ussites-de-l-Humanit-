@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useId, useRef } from 'react';
 import { M3Button } from './M3Button';
+import { useNativeDialog } from './useNativeDialog';
 
 interface M3DialogProps {
   open: boolean;
@@ -15,8 +16,6 @@ interface M3DialogProps {
  * Native HTML5 <dialog> modal adhering to Modern Web Guidance:
  * - Opened via showModal() (no redundant role="dialog" or aria-modal)
  * - No manual focus trap (browser native inert + focus handling)
- * - Resets dialog.returnValue on close
- * - Progressive enhancement light-dismiss fallback when closedby is unsupported
  */
 export function M3Dialog({
   open,
@@ -26,65 +25,10 @@ export function M3Dialog({
   children,
 }: M3DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (open && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    const handleClose = () => {
-      dialog.returnValue = '';
-      onClose();
-    };
-
-    dialog.addEventListener('close', handleClose);
-
-    let pointerDownOutside = false;
-    const isOutside = (e: PointerEvent) => {
-      const rect = dialog.getBoundingClientRect();
-      return (
-        e.clientX < rect.left ||
-        e.clientX > rect.right ||
-        e.clientY < rect.top ||
-        e.clientY > rect.bottom
-      );
-    };
-
-    const supportsClosedBy = 'closedBy' in HTMLDialogElement.prototype;
-    const handlePointerDown = (e: PointerEvent) => {
-      pointerDownOutside = isOutside(e);
-    };
-    const handlePointerUp = (e: PointerEvent) => {
-      if (pointerDownOutside && isOutside(e)) {
-        dialog.close();
-      }
-      pointerDownOutside = false;
-    };
-
-    if (!supportsClosedBy) {
-      dialog.addEventListener('pointerdown', handlePointerDown);
-      dialog.addEventListener('pointerup', handlePointerUp);
-    }
-
-    return () => {
-      dialog.removeEventListener('close', handleClose);
-      if (!supportsClosedBy) {
-        dialog.removeEventListener('pointerdown', handlePointerDown);
-        dialog.removeEventListener('pointerup', handlePointerUp);
-      }
-    };
-  }, [onClose]);
+  useNativeDialog(dialogRef, open, onClose, bodyRef);
 
   return (
     <dialog
@@ -107,7 +51,7 @@ export function M3Dialog({
           onClick={() => dialogRef.current?.close()}
         />
       </div>
-      <div className="overflow-y-auto px-6 py-5">{children}</div>
+      <div ref={bodyRef} className="overflow-y-auto px-6 py-5">{children}</div>
     </dialog>
   );
 }

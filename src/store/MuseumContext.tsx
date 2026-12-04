@@ -25,6 +25,7 @@ interface MuseumState {
   activeHallId: HallId | 'rotunda';
   tourActive: boolean;
   tourIndex: number;
+  timeWarpYear: number;
   announcement: string;
 }
 
@@ -44,6 +45,7 @@ interface MuseumContextValue extends MuseumState {
   setActiveHallId: (id: HallId | 'rotunda') => void;
   setTourActive: (v: boolean) => void;
   setTourIndex: (idx: number) => void;
+  setTimeWarpYear: (year: number) => void;
   announce: (msg: string) => void;
 }
 
@@ -65,6 +67,7 @@ const DEFAULT_STATE: MuseumState = {
   activeHallId: 'rotunda',
   tourActive: false,
   tourIndex: 0,
+  timeWarpYear: 2046,
   announcement: '',
 };
 
@@ -91,7 +94,10 @@ export function MuseumProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           restoredIds: Array.isArray(parsed.restoredIds) ? parsed.restoredIds : prev.restoredIds,
           ephemeralExhibits: Array.isArray(parsed.ephemeralExhibits)
-            ? parsed.ephemeralExhibits
+            ? parsed.ephemeralExhibits.filter(
+                (item): item is ExhibitItem =>
+                  Boolean(item && typeof item === 'object' && typeof item.id === 'string' && Array.isArray(item.position)),
+              )
             : prev.ephemeralExhibits,
           viewMode: parsed.viewMode === '2d' ? '2d' : '3d',
           theme: parsed.theme === 'light' ? 'light' : 'dark',
@@ -206,6 +212,8 @@ export function MuseumProvider({ children }: { children: React.ReactNode }) {
     setActiveHallId: (activeHallId) => setState((p) => ({ ...p, activeHallId })),
     setTourActive: (tourActive) => setState((p) => ({ ...p, tourActive })),
     setTourIndex: (tourIndex) => setState((p) => ({ ...p, tourIndex })),
+    setTimeWarpYear: (timeWarpYear) =>
+      setState((p) => ({ ...p, timeWarpYear: Math.max(2006, Math.min(2046, timeWarpYear)) })),
     announce,
   };
 

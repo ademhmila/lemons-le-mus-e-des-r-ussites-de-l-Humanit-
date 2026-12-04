@@ -13,6 +13,7 @@ import { createInitialLifeSimState, type LifeSimState } from '@/engine/AgenticLi
 import { soundEngine } from '@/engine/SoundEngine';
 import { useMuseum } from '@/store/MuseumContext';
 import { useSquad } from '@/multiplayer/SquadContext';
+import type { SquadPlayerState } from '@/multiplayer/types';
 import { M3Button } from '@/components/m3/M3Button';
 import { useAppShell } from '@/components/m3/AppShellContext';
 import { SquadHUDButton, SquadLiveRosterStrip, SquadTacticalOverlay, formatPingMessage } from '@/components/multiplayer/SquadHUD';
@@ -69,6 +70,8 @@ export function MuseumExperience({
   } = useSquad();
 
   const engineRef = useRef<MuseumEngine | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const pending3DActionRef = useRef<((eng: MuseumEngine) => void) | null>(null);
   const spawnedEphemeralIdsRef = useRef<Set<string>>(new Set(ephemeralExhibits.map((e) => e.id)));
   const { openSettings, welcomeRequest } = useAppShell();
   const [showWelcome, setShowWelcome] = useState(false);
@@ -91,11 +94,53 @@ export function MuseumExperience({
     updateLocalPose({ activeDefi: null, viewMode });
   }, [updateLocalPose, viewMode]);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    announce(msg);
-    window.setTimeout(() => setToastMsg(null), 3600);
-  }, [announce]);
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const showToast = useCallback(
+    (msg: string) => {
+      setToastMsg(msg);
+      announce(msg);
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = window.setTimeout(() => {
+        toastTimerRef.current = null;
+        setToastMsg(null);
+      }, 3600);
+    },
+    [announce],
+  );
+
+  const runOrDeferIn3D = useCallback(
+    (action: (eng: MuseumEngine) => void) => {
+      if (viewMode === '3d' && engineRef.current) {
+        action(engineRef.current);
+        return;
+      }
+      pending3DActionRef.current = action;
+      setViewMode('3d');
+    },
+    [viewMode, setViewMode],
+  );
+
+  const handleWarpToPeer = useCallback(
+    (peer: SquadPlayerState) => {
+      if (peer.activeDefi) {
+        router.push(`/${locale}/defis/${peer.activeDefi}`);
+        return;
+      }
+      runOrDeferIn3D((eng) => {
+        eng.teleportTo(
+          peer.x - Math.sin(peer.yaw) * 1.35,
+          peer.z - Math.cos(peer.yaw) * 1.35,
+          peer.yaw,
+        );
+      });
+    },
+    [locale, router, runOrDeferIn3D],
+  );
 
   useEffect(() => {
     const paramRoom = new URLSearchParams(window.location.search).get('room');
@@ -176,7 +221,7 @@ export function MuseumExperience({
       if (found) {
         soundEngine.playClick();
         setSelectedExhibit(found);
-        engineRef.current?.focusExhibit(found.position);
+        engineRef.current?.focusExhibitById(found.id, found.position);
       }
     },
     [router, locale, ephemeralExhibits],
@@ -185,18 +230,13 @@ export function MuseumExperience({
   const focusTourStop = useCallback(
     (idx: number) => {
       const item = tourExhibits[idx];
-      if (!item || !engineRef.current) return;
-      const toCenter = Math.hypot(item.position[0], item.position[2]) || 1;
-      const nx = item.position[0] / toCenter;
-      const nz = item.position[2] / toCenter;
-      engineRef.current.teleportTo(
-        item.position[0] - nx * 2.4,
-        item.position[2] - nz * 2.4,
-        Math.atan2(nx, nz),
-      );
-      engineRef.current.focusExhibit(item.position);
+      if (!item) return;
+      runOrDeferIn3D((eng) => {
+        eng.teleportToExhibit(item.id, item.position);
+        eng.focusExhibitById(item.id, item.position);
+      });
     },
-    [tourExhibits],
+    [tourExhibits, runOrDeferIn3D],
   );
 
   const handleToggleTour = useCallback(() => {
@@ -246,6 +286,10 @@ export function MuseumExperience({
     broadcastEphemeralCreated(item);
     soundEngine.playRestoreChord();
     showToast(dict.ephemeral.createdToast);
+    runOrDeferIn3D((eng) => {
+      eng.teleportToExhibit(item.id, item.position);
+      eng.focusExhibitById(item.id, item.position);
+    });
   };
 
   // Render remote ephemeral exhibits spawned by squad teammates in 3D
@@ -355,23 +399,13 @@ export function MuseumExperience({
               activeHallId={activeHallId}
               tourActive={tourActive}
               showHints={showHints}
-              onToggleTour={() => {
-                if (viewMode === '2d') setViewMode('3d');
-                handleToggleTour();
-              }}
+              onToggleTour={handleToggleTour}
               onOpenMinimap={() => setMinimapOpen(true)}
               onOpenPropose={() => setEphemeralOpen(true)}
               onOpenPassport={() => setPassportOpen(true)}
               onOpenWelcome={() => setShowWelcome(true)}
               onToggleHints={() => setShowHints((v) => !v)}
-              onTeleport={(x, z, yaw) => {
-                if (viewMode === '2d') {
-                  setViewMode('3d');
-                  window.setTimeout(() => engineRef.current?.teleportTo(x, z, yaw), 90);
-                } else {
-                  engineRef.current?.teleportTo(x, z, yaw);
-                }
-              }}
+              onTeleport={(x, z, yaw) => runOrDeferIn3D((eng) => eng.teleportTo(x, z, yaw))}
             />
           </div>
         </div>
@@ -380,20 +414,7 @@ export function MuseumExperience({
           locale={locale}
           dict={dict}
           onOpenHub={() => setSquadOpen(true)}
-          onWarpToPeer={(peer) => {
-            if (peer.activeDefi) {
-              router.push(`/${locale}/defis/${peer.activeDefi}`);
-              return;
-            }
-            setViewMode('3d');
-            window.setTimeout(() => {
-              engineRef.current?.teleportTo(
-                peer.x - Math.sin(peer.yaw) * 1.35,
-                peer.z - Math.cos(peer.yaw) * 1.35,
-                peer.yaw,
-              );
-            }, 90);
-          }}
+          onWarpToPeer={handleWarpToPeer}
         />
       </header>
 
@@ -416,6 +437,15 @@ export function MuseumExperience({
                   `${simState.credits.toLocaleString()} CR`,
                   simState.quantumJob.progress,
                 );
+                const pending = pending3DActionRef.current;
+                if (pending) {
+                  pending(eng);
+                  requestAnimationFrame(() => {
+                    if (engineRef.current === eng && pending3DActionRef.current === pending) {
+                      pending3DActionRef.current = null;
+                    }
+                  });
+                }
               }
             }}
             onZoneChange={handleZoneChange}
@@ -465,19 +495,9 @@ export function MuseumExperience({
           locale={locale}
           dict={dict}
           onSelectExhibit={(item) => setSelectedExhibit(item)}
-          onTeleportExhibit={(ex) => {
-            setViewMode('3d');
-            window.setTimeout(() => {
-              const dist = Math.hypot(ex.position[0], ex.position[2]) || 1;
-              const nx = ex.position[0] / dist;
-              const nz = ex.position[2] / dist;
-              engineRef.current?.teleportTo(
-                ex.position[0] - nx * 2.5,
-                ex.position[2] - nz * 2.5,
-                Math.atan2(nx, nz),
-              );
-            }, 120);
-          }}
+          onTeleportExhibit={(ex) =>
+            runOrDeferIn3D((eng) => eng.teleportToExhibit(ex.id, ex.position))
+          }
           onOpenPropose={() => setEphemeralOpen(true)}
         />
       )}
@@ -548,15 +568,7 @@ export function MuseumExperience({
         }}
         onTeleport={(ex) => {
           setSelectedExhibit(null);
-          setViewMode('3d');
-          const dist = Math.hypot(ex.position[0], ex.position[2]) || 1;
-          const nx = ex.position[0] / dist;
-          const nz = ex.position[2] / dist;
-          engineRef.current?.teleportTo(
-            ex.position[0] - nx * 2.5,
-            ex.position[2] - nz * 2.5,
-            Math.atan2(nx, nz),
-          );
+          runOrDeferIn3D((eng) => eng.teleportToExhibit(ex.id, ex.position));
         }}
       />
 
@@ -614,10 +626,7 @@ export function MuseumExperience({
         peers={peers}
         activePing={activePing}
         onClose={() => setMinimapOpen(false)}
-        onTeleport={(x, z, yaw) => {
-          setViewMode('3d');
-          engineRef.current?.teleportTo(x, z, yaw);
-        }}
+        onTeleport={(x, z, yaw) => runOrDeferIn3D((eng) => eng.teleportTo(x, z, yaw))}
         onOpenPortal={(slug) => router.push(`/${locale}/defis/${slug}`)}
       />
 
@@ -632,10 +641,7 @@ export function MuseumExperience({
               router.push(`/${locale}/defis/${ping.portalSlug}`);
               return;
             }
-            setViewMode('3d');
-            window.setTimeout(() => {
-              engineRef.current?.teleportTo(ping.x, ping.z, Math.PI);
-            }, 90);
+            runOrDeferIn3D((eng) => eng.teleportTo(ping.x, ping.z, Math.PI));
           }}
         />
       ) : null}
@@ -645,20 +651,7 @@ export function MuseumExperience({
         locale={locale}
         dict={dict}
         onClose={() => setSquadOpen(false)}
-        onWarpToPeer={(peer) => {
-          if (peer.activeDefi) {
-            router.push(`/${locale}/defis/${peer.activeDefi}`);
-            return;
-          }
-          setViewMode('3d');
-          window.setTimeout(() => {
-            engineRef.current?.teleportTo(
-              peer.x - Math.sin(peer.yaw) * 1.35,
-              peer.z - Math.cos(peer.yaw) * 1.35,
-              peer.yaw,
-            );
-          }, 90);
-        }}
+        onWarpToPeer={handleWarpToPeer}
       />
     </div>
   );

@@ -1,9 +1,18 @@
 {
+  "id": "/fr",
   "name": "CHRONOS 2046 — Musée des Réussites de l'Humanité",
   "short_name": "CHRONOS 2046",
   "description": "Musée interactif 3D des réussites et innovations de l'Humanité (2006–2046) — La Nuit de l'Info 2026.",
   "start_url": "/fr",
   "display": "standalone",
   "background_color": "#0d1021",
-  "theme_color": "#3749b8"
+  "theme_color": "#3749b8",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }

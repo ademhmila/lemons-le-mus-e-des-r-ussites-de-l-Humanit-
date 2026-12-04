@@ -111,6 +111,13 @@ export function WelcomeOverlay({
   const [activeRoom, setActiveRoom] = useState(initialRoomCode ?? roomCode ?? '');
   const [copiedWhat, setCopiedWhat] = useState<'code' | 'link' | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     setNameInput(localPlayer.name);
@@ -181,7 +188,10 @@ export function WelcomeOverlay({
     const ok = await copyText(text);
     if (ok) {
       setCopiedWhat(what);
-      window.setTimeout(() => setCopiedWhat((cur) => (cur === what ? null : cur)), 2000);
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedWhat((cur) => (cur === what ? null : cur));
+      }, 2000);
     }
   };
 

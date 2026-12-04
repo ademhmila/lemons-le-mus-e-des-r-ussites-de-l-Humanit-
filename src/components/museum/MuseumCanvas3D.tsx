@@ -52,6 +52,7 @@ export function MuseumCanvas3D({
     quality,
     motionPaused,
     doorMode,
+    timeWarpYear,
     restoredIds,
     ephemeralExhibits,
     setViewMode,
@@ -88,6 +89,7 @@ export function MuseumCanvas3D({
         quality,
         motionPaused,
         doorMode,
+        timeWarpYear,
         initialX,
         localArchetype,
         localSuitColor,
@@ -139,6 +141,10 @@ export function MuseumCanvas3D({
   useEffect(() => {
     engineRef.current?.setDoorMode(doorMode);
   }, [doorMode]);
+
+  useEffect(() => {
+    engineRef.current?.setTimeWarpYear(timeWarpYear);
+  }, [timeWarpYear]);
 
   useEffect(() => {
     const eng = engineRef.current;

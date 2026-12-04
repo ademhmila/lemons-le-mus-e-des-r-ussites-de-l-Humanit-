@@ -2,8 +2,10 @@
 
 import React, { useId, useState } from 'react';
 import type { ExhibitItem } from '@/data/types';
+import { getEphemeralSlotPosition } from '@/data/halls';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
+import { useMuseum } from '@/store/MuseumContext';
 import { M3Dialog } from '@/components/m3/M3Dialog';
 import { M3Button } from '@/components/m3/M3Button';
 import { M3Chip } from '@/components/m3/M3Chip';
@@ -86,6 +88,7 @@ export function OracleDialog({
   onSpawnExhibit: (item: ExhibitItem) => void;
   onEasterEgg: () => void;
 }) {
+  const { ephemeralExhibits } = useMuseum();
   const [prompt, setPrompt] = useState('');
   const [vision, setVision] = useState<OracleVision | null>(null);
   const inputId = useId();
@@ -109,7 +112,7 @@ export function OracleDialog({
       era: 'ephemeral',
       hallId: 'tech',
       sculptureType: 'hologram',
-      position: [-6.5, 0, 6.5],
+      position: getEphemeralSlotPosition(ephemeralExhibits.length),
       accentColor: vision.isEasterEgg ? '#FFD166' : '#53DBC9',
       author: 'Oracle 2046',
       title: { fr: vision.title, en: vision.title, ar: vision.title },

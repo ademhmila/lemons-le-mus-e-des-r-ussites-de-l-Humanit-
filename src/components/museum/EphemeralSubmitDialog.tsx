@@ -2,9 +2,10 @@
 
 import React, { useId, useState } from 'react';
 import type { ExhibitItem, HallId } from '@/data/types';
-import { HALLS } from '@/data/halls';
+import { getEphemeralSlotPosition, HALLS } from '@/data/halls';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
+import { useMuseum } from '@/store/MuseumContext';
 import { M3Dialog } from '@/components/m3/M3Dialog';
 import { M3Button } from '@/components/m3/M3Button';
 
@@ -21,6 +22,7 @@ export function EphemeralSubmitDialog({
   onClose: () => void;
   onCreate: (item: ExhibitItem) => void;
 }) {
+  const { ephemeralExhibits } = useMuseum();
   const [title, setTitle] = useState('');
   const [year, setYear] = useState(2035);
   const [hallId, setHallId] = useState<HallId>('tech');
@@ -49,7 +51,7 @@ export function EphemeralSubmitDialog({
       era: 'ephemeral',
       hallId,
       sculptureType: 'hologram',
-      position: [-6.5, 0, 6.5],
+      position: getEphemeralSlotPosition(ephemeralExhibits.length),
       accentColor: hall.color,
       author: cleanAuthor,
       title: { fr: cleanTitle, en: cleanTitle, ar: cleanTitle },

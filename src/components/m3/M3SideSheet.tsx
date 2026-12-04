@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useId, useRef } from 'react';
 import { M3Button } from './M3Button';
+import { useNativeDialog } from './useNativeDialog';
 
 interface M3SideSheetProps {
   open: boolean;
@@ -25,52 +26,10 @@ export function M3SideSheet({
   children,
 }: M3SideSheetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const onDialogClose = () => {
-      dialog.returnValue = '';
-      onClose();
-    };
-    dialog.addEventListener('close', onDialogClose);
-
-    let pressedOutside = false;
-    const isOutside = (e: PointerEvent) => {
-      const r = dialog.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-    const supportsClosedBy = 'closedBy' in HTMLDialogElement.prototype;
-    const onDown = (e: PointerEvent) => {
-      pressedOutside = isOutside(e);
-    };
-    const onUp = (e: PointerEvent) => {
-      if (pressedOutside && isOutside(e)) dialog.close();
-      pressedOutside = false;
-    };
-    if (!supportsClosedBy) {
-      dialog.addEventListener('pointerdown', onDown);
-      dialog.addEventListener('pointerup', onUp);
-    }
-    return () => {
-      dialog.removeEventListener('close', onDialogClose);
-      if (!supportsClosedBy) {
-        dialog.removeEventListener('pointerdown', onDown);
-        dialog.removeEventListener('pointerup', onUp);
-      }
-    };
-  }, [onClose]);
+  useNativeDialog(dialogRef, open, onClose, bodyRef);
 
   return (
     <dialog
@@ -93,7 +52,7 @@ export function M3SideSheet({
           onClick={() => dialogRef.current?.close()}
         />
       </div>
-      <div className="overflow-y-auto px-5 py-4">{children}</div>
+      <div ref={bodyRef} className="overflow-y-auto px-5 py-4">{children}</div>
     </dialog>
   );
 }
