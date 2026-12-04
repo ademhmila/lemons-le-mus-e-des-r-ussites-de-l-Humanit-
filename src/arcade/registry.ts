@@ -1,6 +1,6 @@
 import type { ArcadeRegistrationInput, ArcadeSlotConfig, LocalizedText } from './types';
 
-const STORAGE_KEY = 'chronos2046_arcade_slots_v2';
+const STORAGE_KEY = 'chronos2046_arcade_slots_v3';
 export const ARCADE_UPDATED_EVENT = 'chronos:arcade_updated';
 
 export const ARCADE_DEFAULT_SLOTS: ArcadeSlotConfig[] = [
@@ -29,24 +29,24 @@ export const ARCADE_DEFAULT_SLOTS: ArcadeSlotConfig[] = [
   {
     slot: 2,
     slug: 'arcade-2',
-    status: 'unconfigured',
+    status: 'online',
     title: {
-      fr: 'Borne Atari #2',
-      en: 'Atari Cabinet #2',
-      ar: 'جهاز أتاري #2',
+      fr: 'ChronoMuseum 2006–2046 : Cyber Escape',
+      en: 'ChronoMuseum 2006–2046: Cyber Escape',
+      ar: 'متحف كرونوس 2006–2046: هروب السايبر',
     },
     subtitle: {
-      fr: 'Jeu Vercel #2 — Prêt à connecter',
-      en: 'Vercel Game #2 — Ready to link',
-      ar: 'لعبة Vercel #2 — جاهزة للربط',
+      fr: 'Salle 3D cryptographique — 3 verrous temporels Base64, César & SHA-256',
+      en: '3D Cryptography Escape Room — 3 temporal vault locks: Base64, Caesar & SHA-256',
+      ar: 'غرفة هروب ثلاثية الأبعاد للتشفير — 3 أقفال زمنية: Base64 وقيصر وSHA-256',
     },
-    sponsor: 'Atari Slot 2',
-    accentColor: '#FF6B9D',
+    sponsor: 'AMAN Technologies / SupNum',
+    accentColor: '#00E5FF',
     icon: 'gamepad',
-    controlsHint: 'WASD / Arrows + Space',
-    vercelUrl: null,
-    entryPath: '/',
-    updatedAt: 0,
+    controlsHint: 'WASD / D-Pad + E + Labs (1/2/3)',
+    vercelUrl: 'https://cryptography-cyber.vercel.app',
+    entryPath: '/cyber-escape-challenge',
+    updatedAt: 1,
   },
   {
     slot: 3,
