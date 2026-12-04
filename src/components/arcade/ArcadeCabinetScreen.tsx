@@ -140,6 +140,7 @@ export function ArcadeCabinetScreen({
   const [titleInput, setTitleInput] = useState('');
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [cinemaMode, setCinemaMode] = useState(false);
 
   useEffect(() => {
     setUrlInput(activeSlot.vercelUrl ?? '');
@@ -243,60 +244,71 @@ export function ArcadeCabinetScreen({
 
   return (
     <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
-      {/* Top Atari Cabinet Header */}
+      {/* Top Atari Cabinet Header — strictly single-row so CRT gets max height */}
       <header
-        className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-2.5 sm:py-3 shrink-0"
+        className="flex flex-nowrap items-center justify-between gap-2 px-2.5 sm:px-4 h-12 sm:h-14 shrink-0 overflow-hidden"
         style={{
           borderBottom: `2px solid ${activeSlot.accentColor}`,
           backgroundColor: 'var(--md-sys-color-surface-container-high)',
         }}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
           <span
-            className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl shrink-0"
+            className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl shrink-0"
             style={{
               backgroundColor: 'var(--md-sys-color-surface-container-highest)',
               color: activeSlot.accentColor,
             }}
           >
-            <M3Icon name={activeSlot.icon} size={22} />
+            <M3Icon name={activeSlot.icon} size={19} />
           </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="m3-label-medium opacity-80">
-                {dict.defis.slotLabel} #{activeSlot.slot}
-              </span>
-              <span
-                className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
-                style={{
-                  backgroundColor:
-                    activeSlot.status === 'online'
-                      ? 'var(--md-sys-color-secondary-container)'
-                      : 'var(--md-sys-color-surface-container-highest)',
-                  color:
-                    activeSlot.status === 'online'
-                      ? 'var(--md-sys-color-on-secondary-container)'
-                      : 'var(--md-sys-color-on-surface-variant)',
-                }}
-              >
-                {activeSlot.status === 'online' ? dict.defis.statusActive : dict.defis.statusPlaceholder}
-              </span>
-            </div>
-            <h2 className="m3-title-medium sm:m3-title-large m-0 truncate">{title}</h2>
+          <div className="min-w-0 flex-1 flex items-center gap-2 overflow-hidden">
+            <span className="m3-label-medium opacity-80 whitespace-nowrap shrink-0">
+              #{activeSlot.slot}
+            </span>
+            <h2 className="m3-title-medium m-0 truncate whitespace-nowrap min-w-0">{title}</h2>
+            <span
+              className="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0"
+              style={{
+                backgroundColor:
+                  activeSlot.status === 'online'
+                    ? 'var(--md-sys-color-secondary-container)'
+                    : 'var(--md-sys-color-surface-container-highest)',
+                color:
+                  activeSlot.status === 'online'
+                    ? 'var(--md-sys-color-on-secondary-container)'
+                    : 'var(--md-sys-color-on-surface-variant)',
+              }}
+            >
+              {activeSlot.status === 'online' ? dict.defis.statusActive : dict.defis.statusPlaceholder}
+            </span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-nowrap items-center gap-1.5 shrink-0">
+          {!editMode && iframeUrl ? (
+            <M3Button
+              variant={cinemaMode ? 'filled' : 'outlined'}
+              icon="center_focus"
+              aria-label="Full CRT"
+              onClick={() => setCinemaMode((v) => !v)}
+              className="!min-h-[34px] !min-w-[34px] !px-2"
+            />
+          ) : null}
+
           <M3Button
             variant={editMode ? 'filled' : 'tonal'}
             icon={editMode && iframeUrl ? 'sports_esports' : 'link'}
+            aria-label={editMode && iframeUrl ? copy.playBtn : copy.configureBtn}
             onClick={() => {
               if (editMode && iframeUrl) setEditMode(false);
               else setEditMode(true);
             }}
-            className="!min-h-[36px] !px-3"
+            className="!min-h-[34px] !min-w-[34px] !px-2 lg:!px-3"
           >
-            {editMode && iframeUrl ? copy.playBtn : copy.configureBtn}
+            <span className="hidden lg:inline">
+              {editMode && iframeUrl ? copy.playBtn : copy.configureBtn}
+            </span>
           </M3Button>
 
           {iframeUrl ? (
@@ -304,10 +316,11 @@ export function ArcadeCabinetScreen({
               href={iframeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="m3-btn m3-btn--outlined m3-label-medium no-underline !min-h-[36px] !px-3 hidden sm:inline-flex"
+              aria-label={copy.openExternal}
+              className="m3-btn m3-btn--outlined m3-label-medium no-underline !min-h-[34px] !min-w-[34px] !px-2 xl:!px-3 hidden sm:inline-flex"
             >
               <M3Icon name="open_in_new" size={18} />
-              <span>{copy.openExternal}</span>
+              <span className="hidden xl:inline">{copy.openExternal}</span>
             </a>
           ) : null}
 
@@ -315,19 +328,21 @@ export function ArcadeCabinetScreen({
             <M3Button
               variant="tonal"
               icon="radar"
+              aria-label={dict.squad.inviteSquadBtn}
               onClick={() => sendTacticalPing('join_defi', { portalSlug: activeSlot.slug, x: 0, z: 4.5 })}
-              className="!min-h-[36px] !px-3"
+              className="!min-h-[34px] !min-w-[34px] !px-2 xl:!px-3"
             >
-              <span className="hidden sm:inline">{dict.squad.inviteSquadBtn}</span>
+              <span className="hidden xl:inline">{dict.squad.inviteSquadBtn}</span>
             </M3Button>
           ) : (
             <M3Button
               variant="tonal"
               icon="groups"
+              aria-label={dict.squad.publicLobbyBtn}
               onClick={() => connectRoom('PUBLIC')}
-              className="!min-h-[36px] !px-3"
+              className="!min-h-[34px] !min-w-[34px] !px-2 xl:!px-3"
             >
-              <span className="hidden sm:inline">{dict.squad.publicLobbyBtn}</span>
+              <span className="hidden xl:inline">{dict.squad.publicLobbyBtn}</span>
             </M3Button>
           )}
 
@@ -336,22 +351,30 @@ export function ArcadeCabinetScreen({
             icon="close"
             onClick={onExit}
             aria-label={exitLabel}
-            className="!min-h-[36px] !px-3"
+            className="!min-h-[34px] !min-w-[34px] !px-2 lg:!px-3"
           >
-            <span className="hidden sm:inline">{exitLabel}</span>
+            <span className="hidden lg:inline">{exitLabel}</span>
           </M3Button>
         </div>
       </header>
 
       {/* Main Responsive Cabinet Body */}
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 sm:gap-3 p-2.5 sm:p-4 overflow-hidden">
+      <div
+        className={`flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden ${
+          cinemaMode ? 'p-0 gap-0' : 'p-1.5 sm:p-3 gap-2 sm:gap-3'
+        }`}
+      >
         {/* CRT Game Screen / Cartridge Configurator */}
         <div
-          className="flex-1 min-h-[280px] sm:min-h-[340px] rounded-2xl overflow-hidden flex flex-col relative"
+          className={`flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col relative ${
+            cinemaMode ? 'rounded-none border-0' : 'rounded-xl sm:rounded-2xl'
+          }`}
           style={{
-            border: `3px solid ${activeSlot.accentColor}`,
+            border: cinemaMode ? 'none' : `2px solid ${activeSlot.accentColor}`,
             backgroundColor: '#070b16',
-            boxShadow: `0 0 28px color-mix(in srgb, ${activeSlot.accentColor} 28%, transparent)`,
+            boxShadow: cinemaMode
+              ? 'none'
+              : `0 0 24px color-mix(in srgb, ${activeSlot.accentColor} 24%, transparent)`,
           }}
         >
           {!editMode && iframeUrl ? (
@@ -360,7 +383,7 @@ export function ArcadeCabinetScreen({
               src={iframeUrl}
               title={title}
               onLoad={pushSquadStateToIframe}
-              className="w-full h-full flex-1 border-0 bg-black"
+              className="block w-full h-full flex-1 min-h-0 border-0 bg-black"
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-modals"
               allow="fullscreen; gamepad; autoplay; clipboard-write"
             />
@@ -437,14 +460,15 @@ export function ArcadeCabinetScreen({
           )}
         </div>
 
-        {/* Side / Bottom Co-Op Squad + Cabinet Switcher */}
-        <aside
-          className="lg:w-72 shrink-0 flex flex-row lg:flex-col gap-2.5 overflow-x-auto lg:overflow-y-auto p-2.5 sm:p-3 rounded-2xl"
-          style={{
-            backgroundColor: 'var(--md-sys-color-surface-container)',
-            border: '1px solid var(--md-sys-color-outline-variant)',
-          }}
-        >
+        {/* Side / Bottom Co-Op Squad + Cabinet Switcher (hidden in Cinema Mode) */}
+        {!cinemaMode ? (
+          <aside
+            className="m3-atari-hide-short lg:w-72 shrink-0 flex flex-row lg:flex-col items-center lg:items-stretch gap-2 overflow-x-auto lg:overflow-y-auto px-2.5 py-1.5 sm:p-3 rounded-xl sm:rounded-2xl"
+            style={{
+              backgroundColor: 'var(--md-sys-color-surface-container)',
+              border: '1px solid var(--md-sys-color-outline-variant)',
+            }}
+          >
           {/* Quick 1..5 Atari Cabinet Switcher */}
           <div className="shrink-0">
             <p className="m3-label-medium opacity-75 m-0 mb-1.5 hidden lg:block">
@@ -538,7 +562,8 @@ export function ArcadeCabinetScreen({
             <p className="m3-label-medium opacity-75 m-0">{copy.controlsLabel}</p>
             <p className="m3-body-medium m-0 mt-0.5">{activeSlot.controlsHint}</p>
           </div>
-        </aside>
+          </aside>
+        ) : null}
       </div>
     </div>
   );

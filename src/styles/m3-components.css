@@ -258,13 +258,20 @@ dialog.m3-atari-dialog {
   overflow: hidden;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1024px), (max-height: 620px) {
   dialog.m3-atari-dialog {
     max-inline-size: 100vw;
     max-block-size: 100dvh;
     inline-size: 100vw;
     block-size: 100dvh;
+    border: 0;
     border-radius: 0;
+  }
+}
+
+@media (max-height: 520px) {
+  .m3-atari-hide-short {
+    display: none;
   }
 }
 
