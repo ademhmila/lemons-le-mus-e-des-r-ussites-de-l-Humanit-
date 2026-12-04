@@ -52,6 +52,7 @@ export class MuseumEngine {
   private playerVy = 0;
   private walkTarget: { x: number; z: number } | null = null;
   private disposed = false;
+  private contextLost = false;
   private squadCount = 1;
   private localSeatIndex = 0;
   private currentQuality: QualityTier = 'balanced';
@@ -83,11 +84,22 @@ export class MuseumEngine {
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 240);
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: options.quality === 'high',
-      powerPreference: options.quality === 'eco' ? 'low-power' : 'default',
-      preserveDrawingBuffer: false,
-    });
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        antialias: options.quality === 'high',
+        powerPreference: options.quality === 'eco' ? 'low-power' : 'default',
+        preserveDrawingBuffer: false,
+      });
+    } catch {
+      this.renderer = new THREE.WebGLRenderer({
+        antialias: false,
+        powerPreference: 'low-power',
+        preserveDrawingBuffer: false,
+        failIfMajorPerformanceCaveat: false,
+      });
+    }
+    this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost, false);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestored, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -267,11 +279,21 @@ export class MuseumEngine {
     }
   }
 
+  private onContextLost = (e: Event) => {
+    e.preventDefault();
+    this.contextLost = true;
+  };
+
+  private onContextRestored = () => {
+    this.contextLost = false;
+    this.lastTime = performance.now();
+  };
+
   private loop = (now: number) => {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.loop);
 
-    if (typeof document !== 'undefined' && document.hidden) {
+    if (this.contextLost || (typeof document !== 'undefined' && document.hidden)) {
       this.lastTime = now;
       return;
     }
@@ -704,7 +726,14 @@ export class MuseumEngine {
     this.explorer.dispose();
     this.remoteSquad.dispose();
     this.builder.dispose();
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost, false);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored, false);
     this.renderer.dispose();
+    try {
+      this.renderer.forceContextLoss();
+    } catch {
+      // Ignore if context was already lost
+    }
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);
     }
