@@ -20,7 +20,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 # CHRONOS 2046 — Agent Operating Guide
 
-> Full repo map & défi plugin walkthrough live in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — read it only when needed.
+> Full repo map lives in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and the external Vercel/Render integration spec lives in [`docs/CHRONOS_ATARI_FRIEND_INTEGRATION.md`](docs/CHRONOS_ATARI_FRIEND_INTEGRATION.md). Modular `/goal` task logs live in [`task/`](task/README.md).
 
 ## 1. Mission & Stack Invariants (La Nuit de l'Info 2026)
 
@@ -41,16 +41,17 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
    * Server components (e.g. `src/app/[locale]/defis/[slug]/page.tsx`) pass only serializable props (`slug`, `locale`, `dict`). Keep `prefetch={false}` on nav/locale `<Link>`.
 2. **3D Engine (`src/engine/` + `src/engine/builder/`):**
    * **4:1 Signage Ratio:** `1024×256` canvas signs map strictly to `PlaneGeometry(w, w / 4)`.
-   * **Grounded Archetypes (`y = 0`):** All 4 archetypes (`chrono`, `nova`, `titan`, `echo`) rest boots at `y = 0`, face `+Z`, and dispose old geometries/materials on switch.
+   * **Grounded Archetypes (`y = 0`) & Sit/Stand Kinematics:** All 4 archetypes (`chrono`, `nova`, `titan`, `echo`) rest boots at `y = 0`, face `+Z`, smoothly interpolate `sitBlend` (`0 ↔ 1`) for sitting/standing on the pooled South Hall TV Lounge chairs (`1` chair in Solo, `N` chairs in Squad via `syncLoungeSquad()`), and dispose old geometries/materials on switch.
    * **Collision & Airlock Doors:** Sliding doors sit at `along = 17.8m` (`doorMode: 'auto' | 'button'`), block movement when `openProgress < 0.72`, and respect walkable bounds in `MuseumCollision.ts` (`r <= 16.8` rotunda, `|perp| <= 5.05`, `along ∈ [15.5, 45.0]`).
-   * **Fixed Dark 3D Theme & GPU Cleanup:** `MuseumCanvas3D` keeps the 3D scene locked in cosmic `'dark'` so lighting/holos stay sharp while Light/Dark `data-theme` styles M3 UI. Always track disposables and clean up in `dispose()`.
+   * **Fixed Dark 3D Theme, Low-End Optimizations & GPU Cleanup:** `MuseumCanvas3D` keeps the 3D scene locked in cosmic `'dark'`, shares plinth geometries (`sharedPlinthAssets`), auto-selects `'eco'` on low-RAM/low-core/compact devices (`MuseumContext.tsx`), pauses `rAF` when `document.hidden`, and steps down DPR/shadows automatically after 45 slow frames (`MuseumEngine.ts`). Always track disposables and clean up in `dispose()`.
 3. **M3 UI, RTL & Accessibility (`src/styles/` & `src/components/`):**
    * Modals use native `<dialog>.showModal()` (`overscroll-behavior: contain`, no manual `role="dialog"`/`aria-modal`).
    * 2D mode uses locked vertical container (`h-dvh overflow-y-auto overscroll-contain`), never `overflow-x: hidden` on `html, body`.
    * Use CSS logical properties (`ps-*`, `pe-*`, `inset-inline-*`) for RTL mirroring and `.chronos-accent-ink` for Light-theme accent contrast. Keep `TouchControlsHUD` in `dir="ltr"`.
-4. **Co-Op & 5 Atari Arcade Cabinets (`src/multiplayer/`, `src/arcade/`, `src/components/arcade/`):**
-   * **Solo-First:** Never gate any museum feature or Atari cabinet on multiplayer connection status.
-   * **API + Iframe Integration:** Teammate games deployed on Vercel plug into `/api/arcade` (`GET`/`POST`/`DELETE`) and open inside the responsive `AtariArcadeModal` CRT `<iframe>` via `postMessage` (`docs/CHRONOS_ATARI_FRIEND_INTEGRATION.md`).
+4. **Story Quest, Co-Op & 5 Atari Arcade Cabinets (`src/multiplayer/`, `src/arcade/`, `src/components/arcade/`, `StoryQuestHUD.tsx`):**
+   * **Solo-First:** Never gate any museum feature, story stage, or Atari cabinet on multiplayer connection status.
+   * **4-Stage Story Quest:** `StoryQuestHUD` tracks 4 stages across Solo and Squad (`memories`, `arcade`, `oracle`, `lounge`) persisted in `MuseumContext`.
+   * **API + Iframe Integration (5 Live Cabinets):** Slots `#1`–`#5` (`src/arcade/registry.ts`) are pre-wired to live external URLs (`lemons-casse-site.vercel.app`, `cryptography-cyber.vercel.app`, `museum-genie.vercel.app`, `dedale-du-musee-2046.vercel.app`, `musee-mcp.onrender.com`), support runtime updates via `/api/arcade` (`GET`/`POST`/`DELETE`), and open inside the responsive `AtariArcadeModal` CRT `<iframe>` (`postMessage` + MCP tour/exhibit deep-links `chronos:open_tour` / `chronos:open_exhibit`).
    * Keep `TacticalPingKind` structured (`join_defi`) and sync live cabinet CRT textures via `updateArcadeCabinets()`.
 
 ## 3. Verification & Git Workflow
