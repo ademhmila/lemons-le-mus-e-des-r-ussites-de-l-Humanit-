@@ -379,6 +379,7 @@ export function ArcadeCabinetScreen({
         >
           {!editMode && iframeUrl ? (
             <iframe
+              key={activeSlot.slug}
               ref={iframeRef}
               src={iframeUrl}
               title={title}
