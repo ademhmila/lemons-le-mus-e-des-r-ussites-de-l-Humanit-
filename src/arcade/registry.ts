@@ -230,11 +230,13 @@ function writeLocalSlots(slots: ArcadeSlotConfig[]): void {
 
 function getApiCandidateUrls(): string[] {
   if (typeof window === 'undefined') return [];
-  const list = [`${window.location.origin}/api/arcade`];
+  const sameOrigin = `${window.location.origin}/api/arcade`;
   if (window.location.protocol === 'http:' && window.location.port !== '3001') {
-    list.push(`http://${window.location.hostname}:3001/api/arcade`);
+    const relayUrl = `http://${window.location.hostname}:3001/api/arcade`;
+    // In `next dev` (port 3000), prefer the dev relay first to avoid 404 console noise
+    return window.location.port === '3000' ? [relayUrl, sameOrigin] : [sameOrigin, relayUrl];
   }
-  return list;
+  return [sameOrigin];
 }
 
 async function fetchJsonWithTimeout(url: string, init?: RequestInit, ms = 3500): Promise<Response> {

@@ -36,7 +36,7 @@ Create or merge `vercel.json` in the repository root:
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "frame-ancestors 'self' https://*.workers.dev https://*.pages.dev https://*.vercel.app http://localhost:* http://127.0.0.1:*"
+          "value": "frame-ancestors 'self' https: http:"
         },
         {
           "key": "Referrer-Policy",

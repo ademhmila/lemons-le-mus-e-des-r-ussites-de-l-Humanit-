@@ -363,7 +363,6 @@ export function ArcadeCabinetScreen({
               className="w-full h-full flex-1 border-0 bg-black"
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-modals"
               allow="fullscreen; gamepad; autoplay; clipboard-write"
-              allowFullScreen
             />
           ) : (
             <div className="flex-1 overflow-y-auto p-4 sm:p-8 flex items-center justify-center">
