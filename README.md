@@ -1,7 +1,18 @@
 # CHRONOS 2046 — Le Musée des Réussites de l'Humanité
 
-> **La Nuit de l'Info 2026 (20e édition)** • Interactive 3D & Accessible 2D Museum (`2006–2046`)  
-> Built with **Next.js 16**, **React 19**, **TypeScript**, **Three.js**, **Anime.js v4**, **Google Material 3 (M3)**, **FR / EN / AR (RTL)**, and **Cloudflare Workers Static Assets**.
+> **La Nuit de l'Info 2026 (20e édition)** • Interactive 3D & Accessible 2D Museum (`2006–2046`) • Team **Lemons**  
+> Built with **Next.js 16**, **React 19**, **TypeScript**, **Three.js**, **Anime.js v4**, **Google Material 3 (M3)**, **FR / EN / AR (RTL)**, **Cloudflare Workers + Durable Objects**, and **MCP (`musee-mcp`)**.
+
+* **Live Site (Cloudflare Workers):** https://chronos-2046-n2i.haithem24433517.workers.dev
+* **Atari #5 — AI Terminal & MCP (`IA qu'à demander`):** https://chronos-2046-n2i.haithem24433517.workers.dev/fr?arcade=arcade-5
+* **MCP Server Repository & Endpoint:** [aycha-belkahla/musee-mcp](https://github.com/aycha-belkahla/musee-mcp) • `https://musee-mcp.onrender.com/mcp`
+* **Detailed Integration PDF:** [`docs/DOCUMENTATION_MUSEE_MCP_CHRONOS_2046.pdf`](./docs/DOCUMENTATION_MUSEE_MCP_CHRONOS_2046.pdf)
+
+---
+
+## Project Description
+
+**CHRONOS 2046** is an interactive 3D/2D virtual museum celebrating twenty years of real-world scientific, climate, medical, and digital breakthroughs (`2006–2026`, including the 20th anniversary of *La Nuit de l'Info*) alongside imagined `2027–2046` futures. Visitors explore a spacious `Three.js` rotunda and 4 thematic halls in Solo or 8-player Co-Op (`Cloudflare Durable Objects`), restore future hologram memories, test an Agentic AI & Quantum lounge, play 4 embedded team arcade games (`Atari #1–#4`), and interact with an official **Model Context Protocol (MCP)** server (`Atari #5`) allowing AI assistants like **Claude**, **ChatGPT**, and **Cursor** to search exhibits, build custom tours, and launch guided **MÉMO-20** 3D tours directly inside the museum.
 
 ---
 
@@ -44,7 +55,12 @@ Triggered by an accidental prompt into an obscure AI that projected you into `20
 | `#2` | ChronoMuseum 2006–2046 : Cyber Escape | `https://cryptography-cyber.vercel.app/cyber-escape-challenge` |
 | `#3` | Le Musée Mystique — Génie Citron 3D | `https://museum-genie.vercel.app` |
 | `#4` | Dédale du Musée 2046 | `https://dedale-du-musee-2046.vercel.app` |
-| `#5` | Terminal IA & Serveur MCP (`IA qu'à demander`) | `https://musee-mcp.onrender.com` |
+| `#5` | Terminal IA & Serveur MCP (`IA qu'à demander`) | `https://musee-mcp.onrender.com` ([repo](https://github.com/aycha-belkahla/musee-mcp)) |
+
+### MCP Integration (`Atari #5` ↔ `musee-mcp`)
+
+* **Two-Way Bridge (`?tour=`, `?exhibit=`, `postMessage`):** AI-generated visits (`creer_visite`) and exhibit cards in `musee-mcp` return `chronos_3d_link` URLs and emit `chronos:open_tour` / `chronos:open_exhibit` events from the Atari #5 `<iframe>`, mapped via [`src/data/mcpBridge.ts`](./src/data/mcpBridge.ts) to launch the 3D **MÉMO-20** guided tour directly inside CHRONOS 2046.
+* **AI Client Endpoint (`Streamable HTTP`):** Connect Claude, ChatGPT, or Cursor to `https://musee-mcp.onrender.com/mcp` (`No sign-in`), ask in natural language, and open the returned 3D tour link.
 
 ---
 
@@ -56,15 +72,17 @@ flowchart TD
     AppRouter --> I18n["i18n (FR / EN / AR + RTL)"]
     AppRouter --> M3["Google Material 3 + A11y"]
     AppRouter --> Shell["Museum Shell (3D / 2D)"]
-    AppRouter --> DefiHost["Isolated Défi Host (/[locale]/defis/[slug])"]
+    AppRouter --> ArcadeModal["AtariArcadeModal (Slots #1-#5)"]
 
     Shell --> Engine["Three.js + Anime.js v4 Engine"]
     Engine --> World["Rotunda + 4 Halls + 5 Atari Cabinets + Dynamic TV Lounge"]
     Engine --> Player["Grounded 3D Character + Sit/Stand + Unified Input"]
 
-    External["5 Live Vercel/Render Challenges"] -->|"chronos-bridge.js + /chronos-arcade.json"| ArcadeAPI["/api/arcade (Cloudflare DO / Dev Relay)"]
+    External["4 Vercel Games + musee-mcp (Render)"] -->|"postMessage + /chronos-arcade.json"| ArcadeAPI["/api/arcade (Cloudflare DO / Dev Relay)"]
+    AI["Claude / ChatGPT / Cursor"] -->|"Streamable HTTP /mcp"| MCP["musee-mcp Server"]
+    MCP -->|"?tour= / ?exhibit= + mcpBridge.ts"| Shell
     ArcadeAPI --> World
-    ArcadeAPI --> DefiHost
+    ArcadeAPI --> ArcadeModal
 ```
 
 ---
