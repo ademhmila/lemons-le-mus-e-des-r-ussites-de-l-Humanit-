@@ -1,6 +1,6 @@
 import type { ArcadeRegistrationInput, ArcadeSlotConfig, LocalizedText } from './types';
 
-const STORAGE_KEY = 'chronos2046_arcade_slots_v4';
+const STORAGE_KEY = 'chronos2046_arcade_slots_v5';
 export const ARCADE_UPDATED_EVENT = 'chronos:arcade_updated';
 
 export const ARCADE_DEFAULT_SLOTS: ArcadeSlotConfig[] = [
@@ -73,46 +73,46 @@ export const ARCADE_DEFAULT_SLOTS: ArcadeSlotConfig[] = [
   {
     slot: 4,
     slug: 'arcade-4',
-    status: 'unconfigured',
+    status: 'online',
     title: {
-      fr: 'Borne Atari #4',
-      en: 'Atari Cabinet #4',
-      ar: 'جهاز أتاري #4',
+      fr: 'Dédale du Musée 2046',
+      en: 'Museum Maze 2046',
+      ar: 'متاهة متحف 2046',
     },
     subtitle: {
-      fr: 'Jeu Vercel #4 — Prêt à connecter',
-      en: 'Vercel Game #4 — Ready to link',
-      ar: 'لعبة Vercel #4 — جاهزة للربط',
+      fr: 'Labyrinthe néon multijoueur : tirez, esquivez, atteignez la sortie',
+      en: 'Neon multiplayer maze: shoot, dodge, reach the exit',
+      ar: 'متاهة نيون متعددة اللاعبين: أطلق النار، تفادَ، واصل إلى المخرج',
     },
-    sponsor: 'Atari Slot 4',
-    accentColor: '#F9AB00',
+    sponsor: 'Équipe Dédale du Musée 2046',
+    accentColor: '#00E5FF',
     icon: 'extension',
-    controlsHint: 'WASD / Arrows + Space',
-    vercelUrl: null,
+    controlsHint: 'WASD/Flèches + Souris pour viser/tirer',
+    vercelUrl: 'https://dedale-du-musee-2046.vercel.app',
     entryPath: '/',
-    updatedAt: 0,
+    updatedAt: 1,
   },
   {
     slot: 5,
     slug: 'arcade-5',
-    status: 'unconfigured',
+    status: 'online',
     title: {
-      fr: 'Borne Atari #5',
-      en: 'Atari Cabinet #5',
-      ar: 'جهاز أتاري #5',
+      fr: 'Terminal IA & Serveur MCP',
+      en: 'AI Terminal & MCP Server',
+      ar: 'محطة الذكاء الاصطناعي وخادم MCP',
     },
     subtitle: {
-      fr: 'Défi Vercel #5 — Prêt à connecter',
-      en: 'Vercel Challenge #5 — Ready to link',
-      ar: 'تحدي Vercel #5 — جاهز للربط',
+      fr: 'Défi IA qu’à demander — Connectez Claude/ChatGPT au musée & lancez des visites 3D',
+      en: 'MCP Challenge — Connect Claude/ChatGPT to the museum & launch 3D tours',
+      ar: 'تحدي MCP — اربط Claude أو ChatGPT بالمتحف وأطلق جولات ثلاثية الأبعاد',
     },
-    sponsor: 'Atari Slot 5',
+    sponsor: 'Cyberg — IA qu’à demander (Lemons)',
     accentColor: '#C084FC',
     icon: 'terminal',
-    controlsHint: 'Mouse / Keyboard',
-    vercelUrl: null,
+    controlsHint: 'Claude / ChatGPT / Cursor + Mouse',
+    vercelUrl: 'https://musee-mcp.onrender.com',
     entryPath: '/',
-    updatedAt: 0,
+    updatedAt: 1,
   },
 ];
 
@@ -150,6 +150,9 @@ export function buildIframeUrl(slot: ArcadeSlotConfig, locale: string, theme: 'l
     full.searchParams.set('locale', locale);
     full.searchParams.set('theme', theme);
     full.searchParams.set('chronosSlot', String(slot.slot));
+    if (typeof window !== 'undefined') {
+      full.searchParams.set('chronosOrigin', window.location.origin);
+    }
     return full.toString();
   } catch {
     return null;
