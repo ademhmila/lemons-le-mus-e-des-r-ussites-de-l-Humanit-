@@ -255,6 +255,7 @@ dialog.m3-atari-dialog {
   max-block-size: min(96dvh, 880px);
   inline-size: min(98vw, 1280px);
   block-size: min(96dvh, 880px);
+  overflow: hidden;
 }
 
 @media (max-width: 767px) {

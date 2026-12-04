@@ -257,9 +257,13 @@ export async function fetchArcadeSlots(): Promise<ArcadeSlotConfig[]> {
       if (!contentType.includes('application/json')) continue;
       const data = (await res.json()) as { ok?: boolean; slots?: unknown };
       if (data?.ok && Array.isArray(data.slots)) {
-        const merged = mergeSlotsWithDefaults(data.slots);
-        writeLocalSlots(merged);
-        return merged;
+        const current = readLocalSlots();
+        const apiSlots = mergeSlotsWithDefaults(data.slots);
+        const combined = apiSlots.map((apiSlot, idx) =>
+          apiSlot.vercelUrl ? apiSlot : (current[idx] ?? apiSlot),
+        );
+        writeLocalSlots(combined);
+        return combined;
       }
     } catch {
       // Try next candidate
@@ -371,9 +375,14 @@ export async function clearArcadeSlot(slot: number): Promise<ArcadeSlotConfig[]>
       if (!ct.includes('application/json')) continue;
       const data = (await res.json()) as { ok?: boolean; slots?: unknown };
       if (data?.ok && Array.isArray(data.slots)) {
-        const merged = mergeSlotsWithDefaults(data.slots);
-        writeLocalSlots(merged);
-        return merged;
+        const current = readLocalSlots();
+        const def = cloneDefaultSlots().find((s) => s.slot === slot);
+        const apiSlots = mergeSlotsWithDefaults(data.slots);
+        const combined = apiSlots.map((apiSlot, idx) =>
+          apiSlot.slot === slot ? (def ?? apiSlot) : apiSlot.vercelUrl ? apiSlot : (current[idx] ?? apiSlot),
+        );
+        writeLocalSlots(combined);
+        return combined;
       }
     } catch {
       // Fallback
