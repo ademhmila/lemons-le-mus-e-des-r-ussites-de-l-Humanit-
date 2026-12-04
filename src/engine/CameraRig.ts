@@ -68,6 +68,23 @@ export class CameraRig {
     this.cinematicActive = false;
   }
 
+  public snapToPlayer(
+    px: number,
+    pz: number,
+    yaw: number,
+    clampCameraFn: (x: number, z: number) => [number, number],
+  ) {
+    this.cinematicActive = false;
+    this.yaw = yaw;
+    const horizDist = Math.cos(this.pitch) * this.distance;
+    const vertDist = Math.sin(this.pitch) * this.distance;
+    const rawX = px - Math.sin(yaw) * horizDist;
+    const rawZ = pz - Math.cos(yaw) * horizDist;
+    const [clampedX, clampedZ] = clampCameraFn(rawX, rawZ);
+    this.currentPos.set(clampedX, 1.45 + vertDist, clampedZ);
+    this.currentLook.set(px, 1.32, pz);
+  }
+
   public update(
     camera: THREE.PerspectiveCamera,
     playerPos: THREE.Vector3,

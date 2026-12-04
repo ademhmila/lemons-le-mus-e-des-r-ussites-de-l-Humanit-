@@ -78,3 +78,16 @@ export const HALLS: HallDefinition[] = [
 export function getHallById(id: string) {
   return HALLS.find((h) => h.id === id);
 }
+
+/** Deterministic NW Ephemeral Bay arc placement shared by 3D plinths and 2D/UI dialogs. */
+export function getEphemeralSlotPosition(slotIndex: number): [number, number, number] {
+  const safeIndex = Math.max(0, Math.floor(slotIndex));
+  const angleDeg = 296 + (safeIndex % 4) * 12;
+  const rad = (angleDeg * Math.PI) / 180;
+  const radius = Math.max(8.0, 12.6 - Math.floor(safeIndex / 4) * 2.5);
+  return [
+    Number((Math.sin(rad) * radius).toFixed(2)),
+    0,
+    Number((Math.cos(rad) * radius).toFixed(2)),
+  ];
+}

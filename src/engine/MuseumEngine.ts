@@ -60,6 +60,7 @@ export class MuseumEngine {
       quality: QualityTier;
       motionPaused: boolean;
       doorMode?: DoorControlMode;
+      timeWarpYear?: number;
       initialX?: number;
       localArchetype?: CharacterArchetype;
       localSuitColor?: string;
@@ -112,6 +113,9 @@ export class MuseumEngine {
     );
     for (const eph of options.ephemeralExhibits) {
       this.builder.spawnExhibitPlinth(eph, options.locale, options.theme, true);
+    }
+    if (typeof options.timeWarpYear === 'number') {
+      this.builder.setTimeWarpYear(options.timeWarpYear);
     }
 
     this.explorer = new ExplorerCharacter({
@@ -504,24 +508,69 @@ export class MuseumEngine {
     if (destZone !== 'rotunda') {
       this.builder.openDoorForHall(destZone);
     }
+    this.currentZone = destZone;
+    this.callbacks.onZoneChange?.(destZone);
     this.cameraRig.releaseFocus();
     this.explorer.group.position.set(cx, 0, cz);
     this.explorer.setYawInstant(yaw);
-    this.cameraRig.yaw = yaw;
+    this.cameraRig.snapToPlayer(cx, cz, yaw, this.builder.clampCameraPosition);
     soundEngine.playTeleport();
   }
 
   public focusExhibit(pos: [number, number, number], durationMs = 700) {
     const targetLook = new THREE.Vector3(pos[0], 1.65, pos[2]);
-    const toCenter = new THREE.Vector3(-pos[0], 0, -pos[2]);
-    if (toCenter.lengthSq() < 0.01) toCenter.set(0, 0, 1);
-    toCenter.normalize();
-    const camPos = new THREE.Vector3(
-      pos[0] + toCenter.x * 3.8,
-      2.55,
-      pos[2] + toCenter.z * 3.8,
-    );
+    let camPos: THREE.Vector3;
+    if (Math.abs(pos[2]) > 18) {
+      // Wide pavilion aisle along Z: view across the open hall center so doorways never occlude
+      const signZ = Math.sign(pos[2]);
+      camPos = new THREE.Vector3(
+        Math.sign(pos[0]) * -1.4,
+        2.55,
+        pos[2] - signZ * 2.2,
+      );
+    } else if (Math.abs(pos[0]) > 18) {
+      // Wide pavilion aisle along X: view across the open hall center
+      const signX = Math.sign(pos[0]);
+      camPos = new THREE.Vector3(
+        pos[0] - signX * 2.2,
+        2.55,
+        Math.sign(pos[2]) * -1.4,
+      );
+    } else {
+      const toCenter = new THREE.Vector3(-pos[0], 0, -pos[2]);
+      if (toCenter.lengthSq() < 0.01) toCenter.set(0, 0, 1);
+      toCenter.normalize();
+      camPos = new THREE.Vector3(
+        pos[0] + toCenter.x * 3.8,
+        2.55,
+        pos[2] + toCenter.z * 3.8,
+      );
+    }
     this.cameraRig.focusOn(camPos, targetLook, this.motionPaused ? 0 : durationMs);
+  }
+
+  public focusExhibitById(id: string, fallbackPos: [number, number, number], durationMs = 700) {
+    const worldPos = this.builder.getExhibitWorldPosition(id) ?? fallbackPos;
+    this.focusExhibit(worldPos, durationMs);
+  }
+
+  public teleportToExhibit(id: string, fallbackPos: [number, number, number]) {
+    const pos = this.builder.getExhibitWorldPosition(id) ?? fallbackPos;
+    let tx: number;
+    let tz: number;
+    if (Math.abs(pos[2]) > 18) {
+      tx = 0.6 * -Math.sign(pos[0] || 1);
+      tz = pos[2];
+    } else if (Math.abs(pos[0]) > 18) {
+      tx = pos[0];
+      tz = 0.6 * -Math.sign(pos[2] || 1);
+    } else {
+      const dist = Math.hypot(pos[0], pos[2]) || 1;
+      tx = pos[0] - (pos[0] / dist) * 2.6;
+      tz = pos[2] - (pos[2] / dist) * 2.6;
+    }
+    const yaw = Math.atan2(pos[0] - tx, pos[2] - tz);
+    this.teleportTo(tx, tz, yaw);
   }
 
   public releaseFocus() {

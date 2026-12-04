@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { animate } from 'animejs';
 import type { ExhibitItem, HallDefinition, HallId, SculptureType } from '@/data/types';
-import { HALLS } from '@/data/halls';
+import { getEphemeralSlotPosition, HALLS } from '@/data/halls';
 import { EXHIBITS } from '@/data/exhibits';
 import { DEFI_PLUGINS } from '@/defis/registry.generated';
 import type { Locale } from '@/i18n/config';
@@ -20,6 +20,7 @@ import {
 
 interface AnimatedExhibitEntry {
   item: ExhibitItem;
+  worldPos: [number, number, number];
   pedestalGroup: THREE.Group;
   sculptureGroup: THREE.Group;
   ringMesh: THREE.Mesh;
@@ -761,11 +762,7 @@ export class MuseumBuilder {
     let [px, , pz] = item.position;
 
     if (isEphemeralDynamic) {
-      const angleDeg = 296 + (this.ephemeralSlotsCount % 4) * 12;
-      const rad = (angleDeg * Math.PI) / 180;
-      const radius = 12.6 - Math.floor(this.ephemeralSlotsCount / 4) * 2.5;
-      px = Math.sin(rad) * radius;
-      pz = Math.cos(rad) * radius;
+      [px, , pz] = getEphemeralSlotPosition(this.ephemeralSlotsCount);
       this.ephemeralSlotsCount += 1;
     }
 
@@ -892,6 +889,7 @@ export class MuseumBuilder {
 
     this.exhibitMap.set(item.id, {
       item,
+      worldPos: [px, 0, pz],
       pedestalGroup: group,
       sculptureGroup,
       ringMesh: ring,
@@ -900,6 +898,10 @@ export class MuseumBuilder {
       baseY: hoverY,
       timeDimmed: false,
     });
+  }
+
+  public getExhibitWorldPosition(id: string): [number, number, number] | null {
+    return this.exhibitMap.get(id)?.worldPos ?? null;
   }
 
   private trackObject3DDisposables(root: THREE.Object3D) {
@@ -1372,9 +1374,17 @@ export class MuseumBuilder {
     for (const entry of this.exhibitMap.values()) {
       const visibleInEra = entry.item.year <= year;
       entry.timeDimmed = !visibleInEra;
-      entry.pedestalGroup.scale.setScalar(visibleInEra ? 1 : 0.88);
+      entry.pedestalGroup.scale.setScalar(visibleInEra ? 1 : 0.85);
+      entry.sculptureGroup.visible = visibleInEra;
+      if (entry.ringMesh.material instanceof THREE.MeshStandardMaterial) {
+        entry.ringMesh.material.emissiveIntensity = visibleInEra
+          ? entry.restored
+            ? 1.25
+            : 0.35
+          : 0.06;
+      }
       if (entry.haloMesh.material instanceof THREE.MeshBasicMaterial) {
-        entry.haloMesh.material.opacity = visibleInEra ? (entry.restored ? 0.45 : 0.2) : 0.05;
+        entry.haloMesh.material.opacity = visibleInEra ? (entry.restored ? 0.55 : 0.2) : 0.04;
       }
     }
   }
@@ -1447,7 +1457,7 @@ export class MuseumBuilder {
       });
 
       // Spawn golden beam from exhibit to Central Monolith
-      const start = new THREE.Vector3(entry.item.position[0], 2.2, entry.item.position[2]);
+      const start = new THREE.Vector3(entry.worldPos[0], 2.2, entry.worldPos[2]);
       const end = new THREE.Vector3(0, 2.2, 0);
       const dist = start.distanceTo(end);
       const beamGeo = new THREE.CylinderGeometry(0.05, 0.05, dist, 8);
@@ -1921,6 +1931,6 @@ export class MuseumBuilder {
     for (const mixer of this.mixers) mixer.stopAllAction();
     this.mixers = [];
     this.dracoLoader?.dispose();
-    for (const d of this.disposables) d.dispose();
+    for (const d of new Set(this.disposables)) d.dispose();
   }
 }
