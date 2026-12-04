@@ -30,8 +30,8 @@ export function MiniMapDialog({
   onTeleport: (x: number, z: number, yaw: number) => void;
   onOpenPortal: (slug: string) => void;
 }) {
-  // Map world [-28..28] -> SVG [0..280]
-  const toSvg = (v: number) => 140 + (v / 28) * 120;
+  // Map expanded world [-48..48] -> SVG [0..280]
+  const toSvg = (v: number) => 140 + (v / 48) * 124;
 
   return (
     <M3Dialog
@@ -53,13 +53,13 @@ export function MiniMapDialog({
             border: '1px solid var(--md-sys-color-outline-variant)',
           }}
         >
-          {/* Corridors */}
-          <rect x="120" y="20" width="40" height="240" rx="8" fill="var(--md-sys-color-surface-container-high)" />
-          <rect x="20" y="120" width="240" height="40" rx="8" fill="var(--md-sys-color-surface-container-high)" />
-          {/* Rotunda */}
-          <circle cx="140" cy="140" r="54" fill="var(--md-sys-color-surface-container)" stroke="var(--md-sys-color-primary)" strokeWidth="2" />
+          {/* Expanded Pavilion Corridors */}
+          <rect x="124" y="18" width="32" height="244" rx="7" fill="var(--md-sys-color-surface-container-high)" />
+          <rect x="18" y="124" width="244" height="32" rx="7" fill="var(--md-sys-color-surface-container-high)" />
+          {/* Grand Rotunda */}
+          <circle cx="140" cy="140" r="48" fill="var(--md-sys-color-surface-container)" stroke="var(--md-sys-color-primary)" strokeWidth="2" />
           {/* Monolith */}
-          <circle cx="140" cy="140" r="10" fill="var(--md-sys-color-tertiary)" />
+          <circle cx="140" cy="140" r="9" fill="var(--md-sys-color-tertiary)" />
           {/* Active Tactical Ping Ring */}
           {activePing ? (
             <circle
@@ -102,7 +102,7 @@ export function MiniMapDialog({
             variant="tonal"
             icon="museum"
             onClick={() => {
-              onTeleport(0, 5.2, Math.PI);
+              onTeleport(0, 7.2, Math.PI);
               onClose();
             }}
             className="!justify-start"
@@ -113,7 +113,7 @@ export function MiniMapDialog({
             variant="tertiary"
             icon="tv"
             onClick={() => {
-              onTeleport(0, 22.0, 0);
+              onTeleport(0, 41.2, 0);
               onClose();
             }}
             className="!justify-start"

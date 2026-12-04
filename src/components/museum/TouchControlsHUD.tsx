@@ -84,15 +84,19 @@ export function TouchControlsHUD({
   };
 
   const interactLabel = nearestTarget
-    ? nearestTarget.kind === 'portal'
-      ? dict.hud.openPortal
-      : nearestTarget.kind === 'ephemeral-kiosk'
-        ? dict.hud.openEphemeral
-        : nearestTarget.kind === 'command-chair'
-          ? dict.commandCenter.sitDownHint
-          : nearestTarget.kind === 'monolith-oracle'
-            ? dict.hud.oracle
-            : dict.hud.inspectExhibit
+    ? nearestTarget.kind === 'door'
+      ? nearestTarget.isOpen
+        ? dict.ui.doorCloseAction
+        : dict.ui.doorOpenAction
+      : nearestTarget.kind === 'portal'
+        ? dict.hud.openPortal
+        : nearestTarget.kind === 'ephemeral-kiosk'
+          ? dict.hud.openEphemeral
+          : nearestTarget.kind === 'command-chair'
+            ? dict.commandCenter.sitDownHint
+            : nearestTarget.kind === 'monolith-oracle'
+              ? dict.hud.oracle
+              : dict.hud.inspectExhibit
     : dict.hud.interact;
 
   const MovementCluster = (

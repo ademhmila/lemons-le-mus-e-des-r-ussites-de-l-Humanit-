@@ -115,10 +115,12 @@ export class InputController {
 
     this.keys.add(e.code);
 
-    if (e.code === 'KeyE' || e.code === 'Enter') {
-      if (document.activeElement === document.body || document.activeElement === this.canvas) {
-        this.callbacks.onInteract?.();
-      }
+    if (
+      e.code === 'KeyE' ||
+      (e.code === 'Enter' &&
+        (document.activeElement === document.body || document.activeElement === this.canvas))
+    ) {
+      this.callbacks.onInteract?.();
     } else if (e.code === 'KeyG') {
       this.callbacks.onToggleTour?.();
     } else if (e.code === 'KeyM') {

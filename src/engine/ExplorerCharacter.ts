@@ -50,6 +50,7 @@ export class ExplorerCharacter {
   private targetYaw = 0;
   private currentYaw = 0;
   private jumpTimer = 0;
+  private doorAnimTimer = 0;
   private prevAirborneY = 0;
   private landingSquash = 0;
   private seated = false;
@@ -510,6 +511,11 @@ export class ExplorerCharacter {
     this.jumpTimer = 0.78;
   }
 
+  public triggerDoorOpenAnim() {
+    if (this.seated) return;
+    this.doorAnimTimer = 0.72;
+  }
+
   public setSeated(seated: boolean) {
     this.seated = seated;
     if (seated) this.jumpTimer = 0;
@@ -577,13 +583,22 @@ export class ExplorerCharacter {
       waveZ = Math.sin(p * Math.PI * 3.5) * 0.42;
     }
 
+    let doorEnv = 0;
+    if (this.doorAnimTimer > 0 && !motionPaused) {
+      this.doorAnimTimer = Math.max(0, this.doorAnimTimer - dt);
+      const dp = 1 - this.doorAnimTimer / 0.72;
+      doorEnv = Math.sin(dp * Math.PI);
+    }
+
     const isAirborne = airborneY > 0.03;
-    this.thrusterMat.emissiveIntensity = isAirborne ? 2.4 : sprinting ? 1.55 : 0.55;
+    this.thrusterMat.emissiveIntensity =
+      (isAirborne ? 2.4 : sprinting ? 1.55 : 0.55) + doorEnv * 1.1;
 
     if (motionPaused) {
       this.leftLegPivot.rotation.x = 0;
       this.rightLegPivot.rotation.x = 0;
       this.leftArmPivot.rotation.x = 0;
+      this.leftArmPivot.rotation.z = 0;
       this.rightArmPivot.rotation.x = isNearInteractable ? -0.65 : 0;
       this.rightArmPivot.rotation.z = 0;
       this.bodyPivot.position.y = airborneY;
@@ -593,48 +608,74 @@ export class ExplorerCharacter {
 
     this.idleClock += dt;
     const damp = Math.min(1, dt * 11);
-    const targetForwardLean = isAirborne ? 0.1 : sprinting && speedRatio > 0.25 ? 0.16 : speedRatio * 0.07;
+    const targetForwardLean =
+      (isAirborne ? 0.1 : sprinting && speedRatio > 0.25 ? 0.16 : speedRatio * 0.07) +
+      doorEnv * 0.13;
     const targetBank = Math.max(-0.18, Math.min(0.18, -diff * 0.24)) * Math.min(1, speedRatio);
     this.bodyPivot.rotation.x += (targetForwardLean - this.bodyPivot.rotation.x) * damp;
     this.bodyPivot.rotation.z += (targetBank - this.bodyPivot.rotation.z) * damp;
+
+    const twoHandedPush = this.archetype === 'titan' || this.archetype === 'nova';
+    const doorRightArmX = -1.52 * doorEnv;
+    const doorLeftArmX = twoHandedPush ? -1.38 * doorEnv : 0;
+    const doorRightArmZ = this.archetype === 'nova' ? -0.32 * doorEnv : 0.18 * doorEnv;
+    const doorLeftArmZ = this.archetype === 'nova' ? 0.32 * doorEnv : twoHandedPush ? -0.14 * doorEnv : 0;
 
     if (isAirborne) {
       this.leftLegPivot.rotation.x += (-0.54 - this.leftLegPivot.rotation.x) * damp;
       this.rightLegPivot.rotation.x += (0.36 - this.rightLegPivot.rotation.x) * damp;
       this.leftArmPivot.rotation.x += (-0.95 - this.leftArmPivot.rotation.x) * damp;
+      this.leftArmPivot.rotation.z = doorLeftArmZ;
       this.rightArmPivot.rotation.x += (-2.3 - this.rightArmPivot.rotation.x) * damp;
-      this.rightArmPivot.rotation.z = waveZ;
+      this.rightArmPivot.rotation.z = waveZ + doorRightArmZ;
       this.bodyPivot.position.y = airborneY;
       this.headGroup.rotation.x = -0.12;
-      this.animateAccessories(dt, 2.2, true);
+      this.animateAccessories(dt, 2.2 + doorEnv * 1.4, true);
     } else if (speedRatio > 0.05) {
       this.walkPhase += dt * (6.8 + speedRatio * 5.4);
       const swing = Math.sin(this.walkPhase) * 0.64 * Math.min(1, speedRatio);
       this.leftLegPivot.rotation.x = swing;
       this.rightLegPivot.rotation.x = -swing;
-      this.leftArmPivot.rotation.x = -swing * 0.92;
-      this.rightArmPivot.rotation.x = this.jumpTimer > 0 ? -2.35 : isNearInteractable ? -0.75 : swing * 0.92;
-      this.rightArmPivot.rotation.z = waveZ;
+      this.leftArmPivot.rotation.x = doorEnv > 0.05 ? doorLeftArmX + -swing * 0.25 : -swing * 0.92;
+      this.leftArmPivot.rotation.z = doorLeftArmZ;
+      this.rightArmPivot.rotation.x =
+        doorEnv > 0.05
+          ? doorRightArmX
+          : this.jumpTimer > 0
+            ? -2.35
+            : isNearInteractable
+              ? -0.75
+              : swing * 0.92;
+      this.rightArmPivot.rotation.z = waveZ + doorRightArmZ;
       this.bodyPivot.position.y = Math.abs(Math.sin(this.walkPhase)) * 0.052;
       this.bodyPivot.rotation.y = Math.sin(this.walkPhase) * 0.06 * Math.min(1, speedRatio);
       this.headGroup.rotation.y = Math.max(-0.24, Math.min(0.24, diff * 0.35));
-      this.headGroup.rotation.x = 0.03;
-      this.animateAccessories(dt, sprinting ? 2.1 : 1.35, sprinting);
+      this.headGroup.rotation.x = 0.03 + doorEnv * 0.08;
+      this.animateAccessories(dt, (sprinting ? 2.1 : 1.35) + doorEnv * 1.5, sprinting || doorEnv > 0.2);
     } else {
-      // Expressive calm idle breathing, weight shift & attentive head look
+      // Expressive calm idle breathing, weight shift & door-opening push/wave reach
       this.walkPhase += dt * 2.1;
       this.leftLegPivot.rotation.x += (0 - this.leftLegPivot.rotation.x) * damp;
       this.rightLegPivot.rotation.x += (0 - this.rightLegPivot.rotation.x) * damp;
       const idleArmL = Math.sin(this.idleClock * 1.9) * 0.05;
-      this.leftArmPivot.rotation.x += (idleArmL - this.leftArmPivot.rotation.x) * damp;
-      const targetRightArm = this.jumpTimer > 0 ? -2.45 : isNearInteractable ? -0.78 : -idleArmL;
+      const targetLeftArm = doorEnv > 0.05 ? doorLeftArmX : idleArmL;
+      this.leftArmPivot.rotation.x += (targetLeftArm - this.leftArmPivot.rotation.x) * damp;
+      this.leftArmPivot.rotation.z += (doorLeftArmZ - this.leftArmPivot.rotation.z) * damp;
+      const targetRightArm =
+        doorEnv > 0.05
+          ? doorRightArmX
+          : this.jumpTimer > 0
+            ? -2.45
+            : isNearInteractable
+              ? -0.78
+              : -idleArmL;
       this.rightArmPivot.rotation.x += (targetRightArm - this.rightArmPivot.rotation.x) * damp;
-      this.rightArmPivot.rotation.z = waveZ;
+      this.rightArmPivot.rotation.z = waveZ + doorRightArmZ;
       this.bodyPivot.position.y = Math.sin(this.idleClock * 2.2) * 0.018;
       this.bodyPivot.rotation.y += (Math.sin(this.idleClock * 0.9) * 0.04 - this.bodyPivot.rotation.y) * damp;
       this.headGroup.rotation.y += (Math.sin(this.idleClock * 0.75) * 0.14 - this.headGroup.rotation.y) * damp;
-      this.headGroup.rotation.x += (Math.sin(this.idleClock * 1.4) * 0.04 - this.headGroup.rotation.x) * damp;
-      this.animateAccessories(dt, 0.9, false);
+      this.headGroup.rotation.x += (Math.sin(this.idleClock * 1.4) * 0.04 + doorEnv * 0.08 - this.headGroup.rotation.x) * damp;
+      this.animateAccessories(dt, 0.9 + doorEnv * 1.8, doorEnv > 0.2);
     }
   }
 

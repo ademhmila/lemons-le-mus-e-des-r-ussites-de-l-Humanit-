@@ -197,7 +197,9 @@ export const en: Dictionary = {
     licenseBody: 'CHRONOS 2046 source code is released under the MIT open-source license (see LICENSE at repository root).',
     stackTitle: 'Open-Source Libraries',
     assetsTitle: 'Royalty-Free 3D Assets & Typography',
-    assetsBody: 'All 3D geometries, materials, and textures are procedurally generated in Three.js. Material Symbols (Apache 2.0) and Google Fonts (OFL).',
+    assetsBody: 'Museum architecture and sculptures combine procedural Three.js geometry with verified open-source 3D models (NASA 3D Resources Public Domain, KhronosGroup CC0, Quaternius CC0), Material Symbols (Apache 2.0), and Google Fonts (OFL).',
+    modelsTitle: 'Open-Source 3D Models (GitHub)',
+    modelsSubtitle: 'Verified sources and open licenses for every .glb asset showcased inside the museum:',
     backToMuseum: 'Back to Museum',
   },
   oracle: {
@@ -358,5 +360,10 @@ export const en: Dictionary = {
     prepareTitle: 'Prepare your visit',
     prepareSubtitle: 'Pick your language, your explorer character, and how you want to visit.',
     enterRoomBtn: 'Join room & enter',
+    doorModeLabel: 'Hall door opening mode',
+    doorModeAuto: 'Walk / Push to open',
+    doorModeButton: 'Press Button [E]',
+    doorOpenAction: 'Open Door',
+    doorCloseAction: 'Close Door',
   },
 };

@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { ExhibitItem, HallId } from '@/data/types';
+import type { DoorControlMode } from '@/engine/types';
 
 export type ViewMode = '3d' | '2d';
 export type ThemeMode = 'dark' | 'light';
@@ -18,6 +19,7 @@ interface MuseumState {
   dyslexiaMode: boolean;
   motionPaused: boolean;
   quality: QualityTier;
+  doorMode: DoorControlMode;
   dpadMode: boolean;
   swapTouchControls: boolean;
   activeHallId: HallId | 'rotunda';
@@ -36,6 +38,7 @@ interface MuseumContextValue extends MuseumState {
   setDyslexiaMode: (v: boolean) => void;
   setMotionPaused: (v: boolean) => void;
   setQuality: (q: QualityTier) => void;
+  setDoorMode: (m: DoorControlMode) => void;
   setDpadMode: (v: boolean) => void;
   setSwapTouchControls: (v: boolean) => void;
   setActiveHallId: (id: HallId | 'rotunda') => void;
@@ -56,6 +59,7 @@ const DEFAULT_STATE: MuseumState = {
   dyslexiaMode: false,
   motionPaused: false,
   quality: 'balanced',
+  doorMode: 'auto',
   dpadMode: false,
   swapTouchControls: false,
   activeHallId: 'rotunda',
@@ -103,6 +107,7 @@ export function MuseumProvider({ children }: { children: React.ReactNode }) {
               : isCompact
                 ? 'eco'
                 : 'balanced',
+          doorMode: parsed.doorMode === 'button' ? 'button' : 'auto',
           dpadMode: Boolean(parsed.dpadMode),
           swapTouchControls: Boolean(parsed.swapTouchControls),
         }));
@@ -141,6 +146,7 @@ export function MuseumProvider({ children }: { children: React.ReactNode }) {
         dyslexiaMode: state.dyslexiaMode,
         motionPaused: state.motionPaused,
         quality: state.quality,
+        doorMode: state.doorMode,
         dpadMode: state.dpadMode,
         swapTouchControls: state.swapTouchControls,
       };
@@ -159,6 +165,7 @@ export function MuseumProvider({ children }: { children: React.ReactNode }) {
     state.dyslexiaMode,
     state.motionPaused,
     state.quality,
+    state.doorMode,
     state.dpadMode,
     state.swapTouchControls,
   ]);
@@ -193,6 +200,7 @@ export function MuseumProvider({ children }: { children: React.ReactNode }) {
     setDyslexiaMode: (dyslexiaMode) => setState((p) => ({ ...p, dyslexiaMode })),
     setMotionPaused: (motionPaused) => setState((p) => ({ ...p, motionPaused })),
     setQuality: (quality) => setState((p) => ({ ...p, quality })),
+    setDoorMode: (doorMode) => setState((p) => ({ ...p, doorMode })),
     setDpadMode: (dpadMode) => setState((p) => ({ ...p, dpadMode })),
     setSwapTouchControls: (swapTouchControls) => setState((p) => ({ ...p, swapTouchControls })),
     setActiveHallId: (activeHallId) => setState((p) => ({ ...p, activeHallId })),

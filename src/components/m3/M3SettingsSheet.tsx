@@ -53,6 +53,8 @@ export function M3SettingsSheet({ locale, dict }: { locale: Locale; dict: Dictio
     setViewMode,
     quality,
     setQuality,
+    doorMode,
+    setDoorMode,
     swapTouchControls,
     setSwapTouchControls,
   } = useMuseum();
@@ -147,6 +149,20 @@ export function M3SettingsSheet({ locale, dict }: { locale: Locale; dict: Dictio
           <h2 className="m3-title-medium m-0" style={{ color: 'var(--md-sys-color-primary)' }}>
             {dict.ui.sectionControls}
           </h2>
+          <Row label={dict.ui.doorModeLabel}>
+            <M3Chip
+              label={dict.ui.doorModeAuto}
+              icon="login"
+              selected={doorMode === 'auto'}
+              onClick={() => setDoorMode('auto')}
+            />
+            <M3Chip
+              label={dict.ui.doorModeButton}
+              icon="touch_app"
+              selected={doorMode === 'button'}
+              onClick={() => setDoorMode('button')}
+            />
+          </Row>
           <Row label={dict.a11y.touchLayoutLabel}>
             <M3Chip
               label={dict.a11y.touchSwapHands}

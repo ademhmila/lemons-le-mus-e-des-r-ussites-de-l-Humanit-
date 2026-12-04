@@ -3,10 +3,20 @@ import type { HallId } from '@/data/types';
 export type QualityTier = 'high' | 'balanced' | 'eco';
 export type ThemeMode = 'dark' | 'light';
 
+export type DoorControlMode = 'auto' | 'button';
+
 export type InteractableTarget =
   | {
       kind: 'exhibit';
       id: string;
+      label: string;
+      accentColor: string;
+      position: [number, number, number];
+    }
+  | {
+      kind: 'door';
+      hallId: HallId;
+      isOpen: boolean;
       label: string;
       accentColor: string;
       position: [number, number, number];
@@ -52,6 +62,7 @@ export interface EngineCallbacks {
   onZoneChange?: (zone: HallId | 'rotunda') => void;
   onNearestTargetChange?: (target: InteractableTarget | null) => void;
   onActivateTarget?: (target: InteractableTarget) => void;
+  onDoorAction?: (hallId: HallId) => void;
   onPlayerMove?: (
     x: number,
     z: number,

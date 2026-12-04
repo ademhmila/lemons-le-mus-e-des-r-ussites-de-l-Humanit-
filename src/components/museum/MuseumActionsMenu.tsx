@@ -215,7 +215,7 @@ export function MuseumActionsMenu({
             type="button"
             className="m3-menu-item"
             data-active={activeHallId === 'rotunda' ? 'true' : undefined}
-            onClick={() => closeAndRun(() => onTeleport(0, 5.2, Math.PI))}
+            onClick={() => closeAndRun(() => onTeleport(0, 7.2, Math.PI))}
           >
             <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: 'var(--md-sys-color-primary)' }} aria-hidden="true" />
             <span>{dict.hud.rotundaName}</span>

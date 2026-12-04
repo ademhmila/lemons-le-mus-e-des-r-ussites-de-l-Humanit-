@@ -1,11 +1,14 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { animate } from 'animejs';
-import type { ExhibitItem, HallDefinition, SculptureType } from '@/data/types';
+import type { ExhibitItem, HallDefinition, HallId, SculptureType } from '@/data/types';
 import { HALLS } from '@/data/halls';
 import { EXHIBITS } from '@/data/exhibits';
 import { DEFI_PLUGINS } from '@/defis/registry.generated';
 import type { Locale } from '@/i18n/config';
-import type { InteractableTarget } from './types';
+import type { DoorControlMode, InteractableTarget } from './types';
+import { soundEngine } from './SoundEngine';
 import {
   createFloorTileTexture,
   createGiantTVTexture,
@@ -24,6 +27,21 @@ interface AnimatedExhibitEntry {
   restored: boolean;
   baseY: number;
   timeDimmed: boolean;
+}
+
+interface HallDoorEntry {
+  hall: HallDefinition;
+  worldPos: [number, number];
+  axis: 'x' | 'z';
+  sign: 1 | -1;
+  leftLeaf: THREE.Group;
+  rightLeaf: THREE.Group;
+  statusMat: THREE.MeshStandardMaterial;
+  hitMesh: THREE.Mesh;
+  targetData: InteractableTarget & { kind: 'door' };
+  openProgress: number;
+  targetOpen: number;
+  autoCloseTimer: number;
 }
 
 interface PortalEntry {
@@ -54,6 +72,9 @@ export class MuseumBuilder {
   public readonly floorMeshes: THREE.Object3D[] = [];
 
   private exhibitMap = new Map<string, AnimatedExhibitEntry>();
+  private doors: HallDoorEntry[] = [];
+  private doorMode: DoorControlMode = 'auto';
+  private currentLocale: Locale;
   private portalEntries: PortalEntry[] = [];
   private hallSigns: HallSignEntry[] = [];
   private ephemeralSlotsCount = 0;
@@ -86,6 +107,10 @@ export class MuseumBuilder {
   private floorTexture!: THREE.CanvasTexture;
   private compassTexture!: THREE.CanvasTexture;
   private sculptureSpinParts: Array<{ obj: THREE.Object3D; axis: 'x' | 'y' | 'z'; speed: number }> = [];
+  private gltfLoader: GLTFLoader | null = null;
+  private dracoLoader: DRACOLoader | null = null;
+  private mixers: THREE.AnimationMixer[] = [];
+  private disposed = false;
   private disposables: Array<{ dispose: () => void }> = [];
 
   private track<T extends { dispose: () => void }>(item: T): T {
@@ -93,13 +118,24 @@ export class MuseumBuilder {
     return item;
   }
 
-  constructor(locale: Locale, theme: 'dark' | 'light') {
+  constructor(locale: Locale, theme: 'dark' | 'light', initialDoorMode: DoorControlMode = 'auto') {
+    this.currentLocale = locale;
+    this.doorMode = initialDoorMode;
     this.tvHeadline =
       locale === 'ar'
         ? 'الطاقة الشمسية المدارية +7.4%: انخفاض تكلفة المصانع'
         : locale === 'en'
           ? 'Orbital Solar +7.4%: plant power costs dropping!'
           : 'Solaire Orbital +7,4 % : coûts électriques en baisse !';
+
+    if (typeof window !== 'undefined') {
+      const draco = new DRACOLoader();
+      draco.setDecoderPath('/draco/');
+      const loader = new GLTFLoader();
+      loader.setDRACOLoader(draco);
+      this.dracoLoader = draco;
+      this.gltfLoader = loader;
+    }
 
     this.buildMaterials(theme);
     this.buildRotundaAndHalls(locale, theme);
@@ -152,7 +188,8 @@ export class MuseumBuilder {
   }
 
   private buildRotundaAndHalls(locale: Locale, theme: 'dark' | 'light') {
-    const rotundaFloorGeo = new THREE.CylinderGeometry(12.2, 12.2, 0.2, 64);
+    // Grand Rotunda (18.6m radius, 10.2m ceiling rim, 14.5m apex crown)
+    const rotundaFloorGeo = new THREE.CylinderGeometry(18.6, 18.6, 0.2, 72);
     const rotundaFloor = new THREE.Mesh(rotundaFloorGeo, this.floorMaterial);
     rotundaFloor.position.y = -0.1;
     rotundaFloor.receiveShadow = true;
@@ -161,19 +198,19 @@ export class MuseumBuilder {
     this.disposables.push(rotundaFloorGeo);
 
     // Rotunda perimeter base cove neon ring
-    const baseCoveGeo = new THREE.TorusGeometry(11.65, 0.045, 8, 64);
+    const baseCoveGeo = new THREE.TorusGeometry(18.0, 0.055, 8, 72);
     baseCoveGeo.rotateX(Math.PI / 2);
     const baseCoveMat = new THREE.MeshBasicMaterial({
       color: theme === 'dark' ? 0x58e6d3 : 0x2e43c4,
       transparent: true,
-      opacity: theme === 'dark' ? 0.45 : 0.25,
+      opacity: theme === 'dark' ? 0.48 : 0.28,
     });
     const baseCove = new THREE.Mesh(baseCoveGeo, baseCoveMat);
-    baseCove.position.y = 0.045;
+    baseCove.position.y = 0.05;
     this.root.add(baseCove);
     this.disposables.push(baseCoveGeo, baseCoveMat);
 
-    const compassGeo = new THREE.CircleGeometry(9.8, 64);
+    const compassGeo = new THREE.CircleGeometry(15.2, 64);
     compassGeo.rotateX(-Math.PI / 2);
     const compassMesh = new THREE.Mesh(compassGeo, this.compassMaterial);
     compassMesh.position.y = 0.015;
@@ -181,8 +218,8 @@ export class MuseumBuilder {
     this.disposables.push(compassGeo);
 
     const deg = (d: number) => (d * Math.PI) / 180;
-    const bayStarts = [22, 112, 202, 292];
-    const bayArcLen = deg(46);
+    const bayStarts = [20, 110, 200, 290];
+    const bayArcLen = deg(50);
 
     const bayWallMat = new THREE.MeshStandardMaterial({
       color: theme === 'dark' ? 0x141b33 : 0xe4e8f6,
@@ -193,22 +230,22 @@ export class MuseumBuilder {
     this.disposables.push(bayWallMat);
 
     for (const startDeg of bayStarts) {
-      const arcGeo = new THREE.CylinderGeometry(12.0, 12.0, 7.6, 20, 1, true, deg(startDeg), bayArcLen);
+      const arcGeo = new THREE.CylinderGeometry(18.4, 18.4, 10.2, 24, 1, true, deg(startDeg), bayArcLen);
       const arcMesh = new THREE.Mesh(arcGeo, bayWallMat);
-      arcMesh.position.y = 3.8;
+      arcMesh.position.y = 5.1;
       this.root.add(arcMesh);
       this.disposables.push(arcGeo);
     }
 
-    const ringGeo = new THREE.TorusGeometry(11.9, 0.28, 12, 64);
+    const ringGeo = new THREE.TorusGeometry(18.3, 0.34, 12, 72);
     ringGeo.rotateX(Math.PI / 2);
     const domeRing = new THREE.Mesh(ringGeo, this.pillarMaterial);
-    domeRing.position.y = 7.6;
+    domeRing.position.y = 10.2;
     this.root.add(domeRing);
     this.disposables.push(ringGeo);
 
     // Aurora evolution ring in dome (intensifies from 0 -> 100% restored)
-    const auroraGeo = new THREE.TorusGeometry(9.6, 0.14, 12, 64);
+    const auroraGeo = new THREE.TorusGeometry(14.8, 0.16, 12, 72);
     auroraGeo.rotateX(Math.PI / 2);
     const auroraMat = new THREE.MeshBasicMaterial({
       color: 0xffd166,
@@ -216,13 +253,13 @@ export class MuseumBuilder {
       opacity: 0.12,
     });
     this.auroraRing = new THREE.Mesh(auroraGeo, auroraMat);
-    this.auroraRing.position.y = 7.2;
+    this.auroraRing.position.y = 9.7;
     this.root.add(this.auroraRing);
     this.disposables.push(auroraGeo, auroraMat);
 
-    // Celestial Rotunda Dome Lattice (overhead ribs meeting at apex crown)
-    const domeRibGeo = new THREE.TorusGeometry(11.9, 0.075, 8, 48, Math.PI);
-    const domeCrownGeo = new THREE.TorusGeometry(2.8, 0.11, 10, 36);
+    // Celestial Grand Dome Lattice
+    const domeRibGeo = new THREE.TorusGeometry(18.3, 0.09, 8, 48, Math.PI);
+    const domeCrownGeo = new THREE.TorusGeometry(4.2, 0.13, 10, 36);
     domeCrownGeo.rotateX(Math.PI / 2);
     const latticeMat = new THREE.MeshStandardMaterial({
       color: theme === 'dark' ? 0x2a3663 : 0xb5c2ea,
@@ -234,38 +271,98 @@ export class MuseumBuilder {
     this.disposables.push(domeRibGeo, domeCrownGeo, latticeMat);
     for (let i = 0; i < 4; i++) {
       const domeRib = new THREE.Mesh(domeRibGeo, latticeMat);
-      domeRib.position.y = 7.6;
+      domeRib.position.y = 10.2;
       domeRib.rotation.y = (i * Math.PI) / 4;
       this.root.add(domeRib);
     }
     const domeCrown = new THREE.Mesh(domeCrownGeo, latticeMat);
-    domeCrown.position.y = 11.45;
+    domeCrown.position.y = 14.5;
     this.root.add(domeCrown);
 
-    const pillarGeo = new THREE.CylinderGeometry(0.36, 0.42, 7.6, 16);
+    const pillarGeo = new THREE.CylinderGeometry(0.42, 0.5, 10.2, 16);
     this.disposables.push(pillarGeo);
-    const pillarAngles = [22, 68, 112, 158, 202, 248, 292, 338];
+    const pillarAngles = [24, 66, 114, 156, 204, 246, 294, 336];
     for (const aDeg of pillarAngles) {
       const a = deg(aDeg);
-      const px = Math.sin(a) * 11.4;
-      const pz = Math.cos(a) * 11.4;
+      const px = Math.sin(a) * 17.6;
+      const pz = Math.cos(a) * 17.6;
       const pillar = new THREE.Mesh(pillarGeo, this.pillarMaterial);
-      pillar.position.set(px, 3.8, pz);
+      pillar.position.set(px, 5.1, pz);
       pillar.castShadow = true;
       pillar.receiveShadow = true;
       this.root.add(pillar);
-      this.colliders.push({ x: px, z: pz, r: 0.75 });
+      this.colliders.push({ x: px, z: pz, r: 0.88 });
     }
 
-    const hallFloorGeo = new THREE.BoxGeometry(9.0, 0.2, 17.2);
-    const sideWallGeo = new THREE.BoxGeometry(0.4, 6.2, 17.2);
-    const backWallGeo = new THREE.BoxGeometry(9.4, 6.2, 0.4);
-    const ribGeo = new THREE.BoxGeometry(9.0, 0.26, 0.32);
-    const pilasterGeo = new THREE.BoxGeometry(0.28, 6.0, 0.36);
-    const runnerGeo = new THREE.PlaneGeometry(0.16, 15.2);
+    // Spacious Pavilion Halls (12.0m outer / 10.2m clear walkable width, along 17.2..46.6)
+    const hallFloorGeo = new THREE.BoxGeometry(12.2, 0.2, 29.8);
+    const sideWallGeo = new THREE.BoxGeometry(0.5, 7.6, 29.8);
+    const backWallGeo = new THREE.BoxGeometry(12.4, 7.6, 0.5);
+    const ribGeo = new THREE.BoxGeometry(12.0, 0.3, 0.38);
+    const pilasterGeo = new THREE.BoxGeometry(0.32, 7.3, 0.42);
+    const runnerGeo = new THREE.PlaneGeometry(0.18, 27.6);
     runnerGeo.rotateX(-Math.PI / 2);
-    const coveGeo = new THREE.BoxGeometry(0.14, 0.14, 16.4);
-    const signPlaneGeo = new THREE.PlaneGeometry(4.0, 1.0); // Strict 4:1 ratio
+    const coveGeo = new THREE.BoxGeometry(0.16, 0.16, 28.4);
+    const signPlaneGeo = new THREE.PlaneGeometry(4.8, 1.2); // Strict 4:1 ratio
+
+    // Shared Door Frame & Sliding Glass Airlock Geometries
+    const bulkheadSideGeo = new THREE.BoxGeometry(3.0, 6.8, 0.55);
+    const bulkheadTopGeo = new THREE.BoxGeometry(11.6, 2.4, 0.65);
+    const trimPostGeo = new THREE.BoxGeometry(0.16, 4.4, 0.62);
+    const doorStileGeo = new THREE.BoxGeometry(0.18, 4.35, 0.14);
+    const doorTopRailGeo = new THREE.BoxGeometry(2.78, 0.24, 0.14);
+    const doorBotRailGeo = new THREE.BoxGeometry(2.78, 0.32, 0.14);
+    const doorMidBarGeo = new THREE.BoxGeometry(2.42, 0.08, 0.13);
+    const doorGlassGeo = new THREE.BoxGeometry(2.42, 3.82, 0.06);
+    const doorEdgeStripGeo = new THREE.BoxGeometry(0.1, 4.15, 0.18);
+    const doorHitGeo = new THREE.BoxGeometry(5.8, 4.4, 2.6);
+
+    const bulkheadMat = new THREE.MeshStandardMaterial({
+      color: theme === 'dark' ? 0x1b2442 : 0xc5d0eb,
+      roughness: 0.42,
+      metalness: 0.48,
+    });
+    const doorFrameMat = new THREE.MeshStandardMaterial({
+      color: 0x10172c,
+      roughness: 0.35,
+      metalness: 0.65,
+    });
+    const doorGlassMat = new THREE.MeshStandardMaterial({
+      color: 0x74e7ff,
+      emissive: 0x1a5f7a,
+      emissiveIntensity: 0.28,
+      roughness: 0.14,
+      metalness: 0.2,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    });
+    const doorHitMat = new THREE.MeshBasicMaterial({ visible: false });
+
+    const createDoorLeaf = (
+      centerX: number,
+      stripX: number,
+      edgeMat: THREE.MeshStandardMaterial,
+    ) => {
+      const leaf = new THREE.Group();
+      leaf.position.set(centerX, 2.18, 17.8);
+      const stileL = new THREE.Mesh(doorStileGeo, doorFrameMat);
+      stileL.position.x = -1.3;
+      const stileR = new THREE.Mesh(doorStileGeo, doorFrameMat);
+      stileR.position.x = 1.3;
+      const railTop = new THREE.Mesh(doorTopRailGeo, doorFrameMat);
+      railTop.position.y = 2.055;
+      const railBot = new THREE.Mesh(doorBotRailGeo, doorFrameMat);
+      railBot.position.y = -2.015;
+      const midBar = new THREE.Mesh(doorMidBarGeo, doorFrameMat);
+      midBar.position.y = -0.15;
+      const glass = new THREE.Mesh(doorGlassGeo, doorGlassMat);
+      const strip = new THREE.Mesh(doorEdgeStripGeo, edgeMat);
+      strip.position.x = stripX;
+      leaf.add(stileL, stileR, railTop, railBot, midBar, glass, strip);
+      return leaf;
+    };
+
     this.disposables.push(
       hallFloorGeo,
       sideWallGeo,
@@ -275,6 +372,20 @@ export class MuseumBuilder {
       runnerGeo,
       coveGeo,
       signPlaneGeo,
+      bulkheadSideGeo,
+      bulkheadTopGeo,
+      trimPostGeo,
+      doorStileGeo,
+      doorTopRailGeo,
+      doorBotRailGeo,
+      doorMidBarGeo,
+      doorGlassGeo,
+      doorEdgeStripGeo,
+      doorHitGeo,
+      bulkheadMat,
+      doorFrameMat,
+      doorGlassMat,
+      doorHitMat,
     );
 
     for (const hall of HALLS) {
@@ -291,50 +402,115 @@ export class MuseumBuilder {
         opacity: theme === 'dark' ? 0.38 : 0.28,
         depthWrite: false,
       });
-      this.disposables.push(accentMat, runnerMat);
+      const statusMat = new THREE.MeshStandardMaterial({
+        color: 0xf9ab00,
+        emissive: 0xf9ab00,
+        emissiveIntensity: 1.2,
+        roughness: 0.2,
+      });
+      this.disposables.push(accentMat, runnerMat, statusMat);
 
       const floor = new THREE.Mesh(hallFloorGeo, this.floorMaterial);
-      floor.position.set(0, -0.1, 19.2);
+      floor.position.set(0, -0.1, 31.9);
       floor.receiveShadow = true;
       this.floorMeshes.push(floor);
 
       const leftWall = new THREE.Mesh(sideWallGeo, this.wallMaterial);
-      leftWall.position.set(-4.5, 3.1, 19.2);
+      leftWall.position.set(-5.85, 3.8, 31.9);
       leftWall.receiveShadow = true;
 
       const rightWall = new THREE.Mesh(sideWallGeo, this.wallMaterial);
-      rightWall.position.set(4.5, 3.1, 19.2);
+      rightWall.position.set(5.85, 3.8, 31.9);
       rightWall.receiveShadow = true;
 
       const endWall = new THREE.Mesh(backWallGeo, this.wallMaterial);
-      endWall.position.set(0, 3.1, 27.6);
+      endWall.position.set(0, 3.8, 46.6);
       endWall.receiveShadow = true;
 
       const coveL = new THREE.Mesh(coveGeo, accentMat);
-      coveL.position.set(-4.22, 5.8, 19.2);
+      coveL.position.set(-5.5, 7.1, 31.9);
       const coveR = new THREE.Mesh(coveGeo, accentMat);
-      coveR.position.set(4.22, 5.8, 19.2);
+      coveR.position.set(5.5, 7.1, 31.9);
 
-      // Luminous floor guide runners along each corridor (y >= 0.016, zero Z-fighting)
+      // Luminous floor guide runners down the center aisle
       const runnerL = new THREE.Mesh(runnerGeo, runnerMat);
-      runnerL.position.set(-3.45, 0.017, 19.0);
+      runnerL.position.set(-4.65, 0.017, 31.8);
       const runnerR = new THREE.Mesh(runnerGeo, runnerMat);
-      runnerR.position.set(3.45, 0.017, 19.0);
+      runnerR.position.set(4.65, 0.017, 31.8);
 
-      // Colored architectural PointLight per wing
-      const hallLight = new THREE.PointLight(hall.color, theme === 'dark' ? 2.1 : 1.1, 24);
-      hallLight.position.set(0, 5.1, 18.5);
-      hallGroup.add(hallLight);
+      // Twin architectural PointLights illuminating front & back of the 29m wing
+      const hallLightFront = new THREE.PointLight(hall.color, theme === 'dark' ? 2.4 : 1.2, 28);
+      hallLightFront.position.set(0, 6.2, 25.5);
+      const hallLightBack = new THREE.PointLight(hall.color, theme === 'dark' ? 2.4 : 1.2, 28);
+      hallLightBack.position.set(0, 6.2, 39.5);
+      hallGroup.add(hallLightFront, hallLightBack);
 
-      for (const zPos of [12.5, 17.0, 21.5, 26.0]) {
+      for (const zPos of [21.5, 27.5, 33.5, 39.5, 45.0]) {
         const rib = new THREE.Mesh(ribGeo, this.pillarMaterial);
-        rib.position.set(0, 6.08, zPos);
+        rib.position.set(0, 7.45, zPos);
         const pilL = new THREE.Mesh(pilasterGeo, this.pillarMaterial);
-        pilL.position.set(-4.25, 3.0, zPos);
+        pilL.position.set(-5.5, 3.65, zPos);
         const pilR = new THREE.Mesh(pilasterGeo, this.pillarMaterial);
-        pilR.position.set(4.25, 3.0, zPos);
+        pilR.position.set(5.5, 3.65, zPos);
         hallGroup.add(rib, pilL, pilR);
       }
+
+      // === Hall Portal Bulkhead + Animated Double Sliding Glass Door at local z = 17.8 ===
+      const bhLeft = new THREE.Mesh(bulkheadSideGeo, bulkheadMat);
+      bhLeft.position.set(-4.2, 3.4, 17.8);
+      const bhRight = new THREE.Mesh(bulkheadSideGeo, bulkheadMat);
+      bhRight.position.set(4.2, 3.4, 17.8);
+      const bhTop = new THREE.Mesh(bulkheadTopGeo, bulkheadMat);
+      bhTop.position.set(0, 5.6, 17.8);
+      const postL = new THREE.Mesh(trimPostGeo, accentMat);
+      postL.position.set(-2.78, 2.2, 17.8);
+      const postR = new THREE.Mesh(trimPostGeo, accentMat);
+      postR.position.set(2.78, 2.2, 17.8);
+
+      const leftLeaf = createDoorLeaf(-1.39, 1.32, statusMat);
+      const rightLeaf = createDoorLeaf(1.39, -1.32, statusMat);
+
+      const rotY =
+        hall.direction === 'south'
+          ? 0
+          : hall.direction === 'east'
+            ? Math.PI / 2
+            : hall.direction === 'north'
+              ? Math.PI
+              : -Math.PI / 2;
+
+      const worldX = hall.direction === 'east' ? 17.8 : hall.direction === 'west' ? -17.8 : 0;
+      const worldZ = hall.direction === 'south' ? 17.8 : hall.direction === 'north' ? -17.8 : 0;
+
+      const doorTarget: InteractableTarget & { kind: 'door' } = {
+        kind: 'door',
+        hallId: hall.id,
+        isOpen: false,
+        label: this.formatDoorLabel(locale, hall, false),
+        accentColor: hall.color,
+        position: [worldX, 0, worldZ],
+      };
+
+      const doorHitMesh = new THREE.Mesh(doorHitGeo, doorHitMat);
+      doorHitMesh.position.set(0, 2.2, 17.8);
+      doorHitMesh.userData.target = doorTarget;
+      this.interactableMeshes.push(doorHitMesh);
+      this.targets.push(doorTarget);
+
+      this.doors.push({
+        hall,
+        worldPos: [worldX, worldZ],
+        axis: hall.direction === 'east' || hall.direction === 'west' ? 'x' : 'z',
+        sign: hall.direction === 'south' || hall.direction === 'east' ? 1 : -1,
+        leftLeaf,
+        rightLeaf,
+        statusMat,
+        hitMesh: doorHitMesh,
+        targetData: doorTarget,
+        openProgress: 0,
+        targetOpen: 0,
+        autoCloseTimer: 0,
+      });
 
       const signTex = createSignTexture(
         hall.title[locale],
@@ -348,20 +524,30 @@ export class MuseumBuilder {
       this.disposables.push(signMat);
 
       const signMesh = new THREE.Mesh(signPlaneGeo, signMat);
-      signMesh.position.set(0, 5.2, 11.4);
+      signMesh.position.set(0, 5.65, 17.35);
       signMesh.rotation.y = Math.PI;
 
       this.hallSigns.push({ hall, signTexture: signTex });
-      hallGroup.add(floor, leftWall, rightWall, endWall, coveL, coveR, runnerL, runnerR, signMesh);
+      hallGroup.add(
+        floor,
+        leftWall,
+        rightWall,
+        endWall,
+        coveL,
+        coveR,
+        runnerL,
+        runnerR,
+        bhLeft,
+        bhRight,
+        bhTop,
+        postL,
+        postR,
+        leftLeaf,
+        rightLeaf,
+        doorHitMesh,
+        signMesh,
+      );
 
-      const rotY =
-        hall.direction === 'south'
-          ? 0
-          : hall.direction === 'east'
-            ? Math.PI / 2
-            : hall.direction === 'north'
-              ? Math.PI
-              : -Math.PI / 2;
       hallGroup.rotation.y = rotY;
       this.root.add(hallGroup);
     }
@@ -437,15 +623,15 @@ export class MuseumBuilder {
   }
 
   /**
-   * South Hall End (z = 23.6..27.15):
-   * Giant 2:1 TV Screen + Grounded Futuristic Command Chair facing +Z.
+   * South Hall End Theater (z = 41.4..46.15):
+   * Widescreen 2:1 Giant TV Screen + Grounded Futuristic Command Chair facing +Z.
    */
   private buildCommandLounge(locale: Locale, theme: 'dark' | 'light') {
     const group = new THREE.Group();
 
-    // Giant 3D TV mounted at back wall z = 27.15 facing -Z
-    const tvFrameGeo = new THREE.BoxGeometry(5.9, 3.1, 0.18);
-    const tvScreenGeo = new THREE.PlaneGeometry(5.6, 2.8); // Strict 2:1 ratio matching 1024x512
+    // Giant 3D TV mounted at back wall z = 46.15 facing -Z
+    const tvFrameGeo = new THREE.BoxGeometry(7.6, 3.95, 0.22);
+    const tvScreenGeo = new THREE.PlaneGeometry(7.2, 3.6); // Strict 2:1 ratio matching 1024x512
     const tvFrameMat = new THREE.MeshStandardMaterial({
       color: 0x10152a,
       roughness: 0.3,
@@ -462,15 +648,15 @@ export class MuseumBuilder {
     this.disposables.push(tvFrameGeo, tvScreenGeo, tvFrameMat, this.giantTVTex, tvScreenMat);
 
     const tvFrame = new THREE.Mesh(tvFrameGeo, tvFrameMat);
-    tvFrame.position.set(0, 2.85, 27.18);
+    tvFrame.position.set(0, 3.2, 46.15);
 
     const tvScreen = new THREE.Mesh(tvScreenGeo, tvScreenMat);
-    tvScreen.position.set(0, 2.85, 27.07);
+    tvScreen.position.set(0, 3.2, 46.02);
     tvScreen.rotation.y = Math.PI; // Faces -Z toward visitor & chair
 
-    // Futuristic Ergonomic Lounge Chair grounded at (0, 0, 23.6) facing +Z
+    // Futuristic Ergonomic Lounge Chair grounded at (0, 0, 41.4) facing +Z
     const chairGroup = new THREE.Group();
-    chairGroup.position.set(0, 0, 23.6);
+    chairGroup.position.set(0, 0, 41.4);
 
     const metalMat = new THREE.MeshStandardMaterial({
       color: 0x253054,
@@ -546,7 +732,7 @@ export class MuseumBuilder {
             ? '3D AI & TV Lounge'
             : 'Salon IA & TV 3D',
       accentColor: '#53DBC9',
-      position: [0, 0, 23.6],
+      position: [0, 0, 41.4],
     };
     hitMesh.userData.target = target;
 
@@ -556,7 +742,7 @@ export class MuseumBuilder {
 
     this.interactableMeshes.push(hitMesh);
     this.targets.push(target);
-    this.colliders.push({ x: 0, z: 23.6, r: 0.95, id: 'command-chair' });
+    this.colliders.push({ x: 0, z: 41.4, r: 1.0, id: 'command-chair' });
   }
 
   public buildExhibits(items: ExhibitItem[], locale: Locale, theme: 'dark' | 'light') {
@@ -575,9 +761,9 @@ export class MuseumBuilder {
     let [px, , pz] = item.position;
 
     if (isEphemeralDynamic) {
-      const angleDeg = 294 + (this.ephemeralSlotsCount % 3) * 18;
+      const angleDeg = 296 + (this.ephemeralSlotsCount % 4) * 12;
       const rad = (angleDeg * Math.PI) / 180;
-      const radius = 7.9 - Math.floor(this.ephemeralSlotsCount / 3) * 2.2;
+      const radius = 12.6 - Math.floor(this.ephemeralSlotsCount / 4) * 2.5;
       px = Math.sin(rad) * radius;
       pz = Math.cos(rad) * radius;
       this.ephemeralSlotsCount += 1;
@@ -641,7 +827,46 @@ export class MuseumBuilder {
       item.accentColor,
       isRestoredInitially,
     );
-    sculptureGroup.position.y = 1.72;
+    const hoverY = item.modelUrl ? 1.86 : 1.72;
+    sculptureGroup.position.y = hoverY;
+
+    if (item.modelUrl && this.gltfLoader) {
+      const modelUrl = item.modelUrl;
+      this.gltfLoader.load(
+        modelUrl,
+        (gltf) => {
+          if (this.disposed) return;
+          const model = gltf.scene;
+          model.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(model);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          const scale = 1.48 / maxDim;
+          model.scale.setScalar(scale);
+          model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+
+          this.trackObject3DDisposables(model);
+          sculptureGroup.clear();
+          sculptureGroup.add(model);
+          sculptureGroup.userData.isGlb = true;
+
+          if (gltf.animations && gltf.animations.length > 0) {
+            const mixer = new THREE.AnimationMixer(model);
+            const preferred =
+              gltf.animations.find((a) => /wave|idle|dance/i.test(a.name)) ?? gltf.animations[0];
+            if (preferred) mixer.clipAction(preferred).play();
+            this.mixers.push(mixer);
+          }
+        },
+        undefined,
+        () => {
+          // Keep procedural fallback sculpture cleanly if model fails to fetch offline
+        },
+      );
+    }
 
     const hitGeo = new THREE.CylinderGeometry(0.95, 0.95, 2.5, 12);
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
@@ -672,8 +897,35 @@ export class MuseumBuilder {
       ringMesh: ring,
       haloMesh,
       restored: isRestoredInitially,
-      baseY: 1.72,
+      baseY: hoverY,
       timeDimmed: false,
+    });
+  }
+
+  private trackObject3DDisposables(root: THREE.Object3D) {
+    root.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        if (obj.geometry) this.disposables.push(obj.geometry);
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (!m) continue;
+          this.disposables.push(m);
+          const mRecord = m as unknown as Record<string, unknown>;
+          for (const k of [
+            'map',
+            'normalMap',
+            'roughnessMap',
+            'metalnessMap',
+            'emissiveMap',
+            'aoMap',
+            'iridescenceMap',
+            'transmissionMap',
+          ]) {
+            const tex = mRecord[k];
+            if (tex instanceof THREE.Texture) this.disposables.push(tex);
+          }
+        }
+      }
     });
   }
 
@@ -868,8 +1120,8 @@ export class MuseumBuilder {
   }
 
   private buildDefiPortals(locale: Locale, theme: 'dark' | 'light') {
-    const portalAnglesDeg = [33, 57, 123, 147, 225];
-    const radius = 10.2;
+    const portalAnglesDeg = [32, 56, 126, 150, 225];
+    const radius = 16.0;
 
     const archGeo = new THREE.TorusGeometry(1.15, 0.11, 12, 32, Math.PI);
     const postGeo = new THREE.CylinderGeometry(0.11, 0.13, 1.65, 12);
@@ -963,8 +1215,8 @@ export class MuseumBuilder {
 
   private buildEphemeralBay(locale: Locale, theme: 'dark' | 'light') {
     const rad = (315 * Math.PI) / 180;
-    const px = Math.sin(rad) * 9.8;
-    const pz = Math.cos(rad) * 9.8;
+    const px = Math.sin(rad) * 15.6;
+    const pz = Math.cos(rad) * 15.6;
 
     const group = new THREE.Group();
     group.position.set(px, 0, pz);
@@ -1033,13 +1285,13 @@ export class MuseumBuilder {
   }
 
   private buildStarfield(theme: 'dark' | 'light') {
-    const count = 260;
+    const count = 340;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       const a = (i * 137.5 * Math.PI) / 180;
-      const r = 8 + (i % 24) * 1.1;
+      const r = 12 + (i % 34) * 1.3;
       positions[i * 3] = Math.cos(a) * r;
-      positions[i * 3 + 1] = 8.5 + (i % 9) * 1.2;
+      positions[i * 3 + 1] = 13.0 + (i % 10) * 1.4;
       positions[i * 3 + 2] = Math.sin(a) * r;
     }
     const geo = new THREE.BufferGeometry();
@@ -1164,14 +1416,16 @@ export class MuseumBuilder {
     if (!entry) return;
     entry.restored = true;
 
-    entry.sculptureGroup.traverse((obj) => {
-      if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
-        obj.material.wireframe = false;
-        obj.material.transparent = false;
-        obj.material.opacity = 1;
-        obj.material.emissiveIntensity = 0.78;
-      }
-    });
+    if (!entry.sculptureGroup.userData.isGlb) {
+      entry.sculptureGroup.traverse((obj) => {
+        if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
+          obj.material.wireframe = false;
+          obj.material.transparent = false;
+          obj.material.opacity = 1;
+          obj.material.emissiveIntensity = 0.78;
+        }
+      });
+    }
 
     if (entry.ringMesh.material instanceof THREE.MeshStandardMaterial) {
       entry.ringMesh.material.emissiveIntensity = 1.25;
@@ -1242,7 +1496,48 @@ export class MuseumBuilder {
     }
   }
 
+  private formatDoorLabel(locale: Locale, hall: HallDefinition, isOpen: boolean): string {
+    const hallName = hall.title[locale].split(',')[0].split('&')[0].trim();
+    if (locale === 'ar') return `${isOpen ? 'إغلاق الباب' : 'فتح الباب'} — ${hallName}`;
+    if (locale === 'en') return `${isOpen ? 'Close Door' : 'Open Door'} — ${hallName}`;
+    return `${isOpen ? 'Fermer' : 'Ouvrir'} — ${hallName}`;
+  }
+
+  public setDoorMode(mode: DoorControlMode) {
+    this.doorMode = mode;
+  }
+
+  public getDoorMode(): DoorControlMode {
+    return this.doorMode;
+  }
+
+  public openDoorForHall(hallId: HallId) {
+    const door = this.doors.find((d) => d.hall.id === hallId);
+    if (!door) return;
+    if (door.targetOpen !== 1) {
+      door.targetOpen = 1;
+      door.openProgress = Math.max(door.openProgress, 0.85);
+      door.targetData.isOpen = true;
+      door.targetData.label = this.formatDoorLabel(this.currentLocale, door.hall, true);
+      soundEngine.playDoorToggle(true);
+    }
+    door.autoCloseTimer = 4.0;
+  }
+
+  public toggleDoor(hallId: HallId): boolean {
+    const door = this.doors.find((d) => d.hall.id === hallId);
+    if (!door) return false;
+    const nextOpen = door.targetOpen === 1 ? 0 : 1;
+    door.targetOpen = nextOpen;
+    door.autoCloseTimer = nextOpen === 1 ? 4.0 : 0;
+    door.targetData.isOpen = nextOpen === 1;
+    door.targetData.label = this.formatDoorLabel(this.currentLocale, door.hall, nextOpen === 1);
+    soundEngine.playDoorToggle(nextOpen === 1);
+    return nextOpen === 1;
+  }
+
   public updateLocaleAndTheme(locale: Locale, theme: 'dark' | 'light') {
+    this.currentLocale = locale;
     for (const hs of this.hallSigns) {
       updateSignTexture(
         hs.signTexture,
@@ -1303,6 +1598,9 @@ export class MuseumBuilder {
             : locale === 'en'
               ? '2046 AI Oracle'
               : 'Oracle IA 2046';
+      } else if (t.kind === 'door') {
+        const door = this.doors.find((d) => d.hall.id === t.hallId);
+        if (door) t.label = this.formatDoorLabel(locale, door.hall, door.targetOpen === 1);
       } else if (t.kind === 'command-chair') {
         t.label =
           locale === 'ar'
@@ -1330,7 +1628,56 @@ export class MuseumBuilder {
     motionPaused: boolean,
     playerX: number,
     playerZ: number,
+    remotePlayers: Array<{ x: number; z: number; viewMode: '3d' | '2d'; activeDefi: string | null }> = [],
+    onAutoDoorOpened?: (hallId: HallId) => void,
   ) {
+    // Animate Hall Sliding Doors even smoothly under both auto & button modes
+    for (const d of this.doors) {
+      let minDist = Math.hypot(d.worldPos[0] - playerX, d.worldPos[1] - playerZ);
+      for (const peer of remotePlayers) {
+        if (peer.viewMode !== '3d' || peer.activeDefi) continue;
+        const pd = Math.hypot(d.worldPos[0] - peer.x, d.worldPos[1] - peer.z);
+        if (pd < minDist) minDist = pd;
+      }
+
+      if (this.doorMode === 'auto') {
+        if (minDist < 3.85) {
+          if (d.targetOpen !== 1) {
+            d.targetOpen = 1;
+            d.targetData.isOpen = true;
+            d.targetData.label = this.formatDoorLabel(this.currentLocale, d.hall, true);
+            soundEngine.playDoorToggle(true);
+            if (Math.hypot(d.worldPos[0] - playerX, d.worldPos[1] - playerZ) < 3.85) {
+              onAutoDoorOpened?.(d.hall.id);
+            }
+          }
+          d.autoCloseTimer = 3.2;
+        } else if (d.targetOpen === 1 && minDist >= 4.4) {
+          d.autoCloseTimer = Math.max(0, d.autoCloseTimer - dt);
+          if (d.autoCloseTimer === 0) {
+            d.targetOpen = 0;
+            d.targetData.isOpen = false;
+            d.targetData.label = this.formatDoorLabel(this.currentLocale, d.hall, false);
+            soundEngine.playDoorToggle(false);
+          }
+        }
+      }
+
+      const step = motionPaused ? 1 : Math.min(1, dt * 6.5);
+      d.openProgress += (d.targetOpen - d.openProgress) * step;
+      if (Math.abs(d.targetOpen - d.openProgress) < 0.005) d.openProgress = d.targetOpen;
+
+      d.leftLeaf.position.x = -1.39 - d.openProgress * 2.55;
+      d.rightLeaf.position.x = 1.39 + d.openProgress * 2.55;
+      if (d.openProgress > 0.55) {
+        d.statusMat.color.set(d.hall.color);
+        d.statusMat.emissive.set(d.hall.color);
+      } else {
+        d.statusMat.color.setHex(0xf9ab00);
+        d.statusMat.emissive.setHex(0xf9ab00);
+      }
+    }
+
     if (this.burstPoints && this.burstVelocities && this.burstLife > 0) {
       this.burstLife = Math.max(0, this.burstLife - dt);
       const posAttr = this.burstPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -1365,6 +1712,10 @@ export class MuseumBuilder {
 
     for (const part of this.sculptureSpinParts) {
       part.obj.rotation[part.axis] += dt * part.speed;
+    }
+
+    for (const mixer of this.mixers) {
+      mixer.update(dt);
     }
 
     if (this.monolithRings[0]) {
@@ -1427,14 +1778,16 @@ export class MuseumBuilder {
     }
   }
 
-  public findNearestTarget(px: number, pz: number, maxDist = 3.2): InteractableTarget | null {
+  public findNearestTarget(px: number, pz: number, maxDist = 3.6): InteractableTarget | null {
     let best: InteractableTarget | null = null;
     let bestDist = maxDist;
     for (const t of this.targets) {
+      if (t.kind === 'door' && this.doorMode !== 'button') continue;
+      const limit = t.kind === 'door' ? 4.4 : maxDist;
       const d = Math.hypot(t.position[0] - px, t.position[2] - pz);
-      if (d < bestDist) {
+      if (d < limit && d < bestDist + (t.kind === 'door' ? 0.9 : 0)) {
         bestDist = d;
-        best = t;
+        best = { ...t };
       }
     }
     return best;
@@ -1456,36 +1809,49 @@ export class MuseumBuilder {
       }
     }
 
-    const r = Math.hypot(nx, nz);
-    const inNorth = Math.abs(nx) <= 3.7 && nz <= -9.5 && nz >= -26.5;
-    const inSouth = Math.abs(nx) <= 3.7 && nz >= 9.5 && nz <= 26.2;
-    const inEast = Math.abs(nz) <= 3.7 && nx >= 9.5 && nx <= 26.5;
-    const inWest = Math.abs(nz) <= 3.7 && nx <= -9.5 && nx >= -26.5;
+    // Hall side bulkheads & closed sliding doors at along = 17.8m
+    for (const d of this.doors) {
+      const along = d.axis === 'z' ? nz * d.sign : nx * d.sign;
+      const perp = d.axis === 'z' ? nx : nz;
+      const inBulkhead = Math.abs(perp) >= 2.55 && Math.abs(perp) <= 5.6 && along >= 17.15 && along <= 18.45;
+      const blockedByDoor = d.openProgress < 0.72 && Math.abs(perp) < 2.55 && along >= 17.28 && along <= 18.32;
+      if (inBulkhead || blockedByDoor) {
+        const clampedAlong = along < 17.8 ? 17.12 : 18.48;
+        if (d.axis === 'z') nz = clampedAlong * d.sign;
+        else nx = clampedAlong * d.sign;
+      }
+    }
 
-    if (r <= 10.4 || inNorth || inSouth || inEast || inWest) {
+    const r = Math.hypot(nx, nz);
+    const inNorth = Math.abs(nx) <= 5.05 && nz <= -15.5 && nz >= -45.0;
+    const inSouth = Math.abs(nx) <= 5.05 && nz >= 15.5 && nz <= 45.0;
+    const inEast = Math.abs(nz) <= 5.05 && nx >= 15.5 && nx <= 45.0;
+    const inWest = Math.abs(nz) <= 5.05 && nx <= -15.5 && nx >= -45.0;
+
+    if (r <= 16.8 || inNorth || inSouth || inEast || inWest) {
       return [nx, nz];
     }
 
-    if (Math.abs(nx) <= 4.3 && nz < -9.5) {
-      return [Math.max(-3.7, Math.min(3.7, nx)), Math.max(-26.5, nz)];
+    if (Math.abs(nx) <= 5.65 && nz < -15.5) {
+      return [Math.max(-5.05, Math.min(5.05, nx)), Math.max(-45.0, nz)];
     }
-    if (Math.abs(nx) <= 4.3 && nz > 9.5) {
-      return [Math.max(-3.7, Math.min(3.7, nx)), Math.min(26.2, nz)];
+    if (Math.abs(nx) <= 5.65 && nz > 15.5) {
+      return [Math.max(-5.05, Math.min(5.05, nx)), Math.min(45.0, nz)];
     }
-    if (Math.abs(nz) <= 4.3 && nx > 9.5) {
-      return [Math.min(26.5, nx), Math.max(-3.7, Math.min(3.7, nz))];
+    if (Math.abs(nz) <= 5.65 && nx > 15.5) {
+      return [Math.min(45.0, nx), Math.max(-5.05, Math.min(5.05, nz))];
     }
-    if (Math.abs(nz) <= 4.3 && nx < -9.5) {
-      return [Math.max(-26.5, nx), Math.max(-3.7, Math.min(3.7, nz))];
+    if (Math.abs(nz) <= 5.65 && nx < -15.5) {
+      return [Math.max(-45.0, nx), Math.max(-5.05, Math.min(5.05, nz))];
     }
 
-    const scale = 10.4 / Math.max(r, 0.001);
+    const scale = 16.8 / Math.max(r, 0.001);
     return [nx * scale, nz * scale];
   }
 
   /**
    * Smooth sliding physics resolution: projects colliding normal component out of velocity
-   * so momentum carries smoothly around pedestals, monoliths, and hall walls.
+   * so momentum carries smoothly around pedestals, monoliths, doors, and hall walls.
    */
   public resolvePlayerMovement(
     nextX: number,
@@ -1518,39 +1884,43 @@ export class MuseumBuilder {
 
   public clampCameraPosition = (cx: number, cz: number): [number, number] => {
     const r = Math.hypot(cx, cz);
-    const inNorth = Math.abs(cx) <= 3.9 && cz <= -9.0 && cz >= -26.8;
-    const inSouth = Math.abs(cx) <= 3.9 && cz >= 9.0 && cz <= 26.8;
-    const inEast = Math.abs(cz) <= 3.9 && cx >= 9.0 && cx <= 26.8;
-    const inWest = Math.abs(cz) <= 3.9 && cx <= -9.0 && cx >= -26.8;
+    const inNorth = Math.abs(cx) <= 5.35 && cz <= -15.0 && cz >= -45.6;
+    const inSouth = Math.abs(cx) <= 5.35 && cz >= 15.0 && cz <= 45.6;
+    const inEast = Math.abs(cz) <= 5.35 && cx >= 15.0 && cx <= 45.6;
+    const inWest = Math.abs(cz) <= 5.35 && cx <= -15.0 && cx >= -45.6;
 
-    if (r <= 11.1 || inNorth || inSouth || inEast || inWest) {
+    if (r <= 17.6 || inNorth || inSouth || inEast || inWest) {
       return [cx, cz];
     }
-    if (Math.abs(cx) <= 4.4 && cz < -9.0) {
-      return [Math.max(-3.9, Math.min(3.9, cx)), Math.max(-26.8, cz)];
+    if (Math.abs(cx) <= 6.0 && cz < -15.0) {
+      return [Math.max(-5.35, Math.min(5.35, cx)), Math.max(-45.6, cz)];
     }
-    if (Math.abs(cx) <= 4.4 && cz > 9.0) {
-      return [Math.max(-3.9, Math.min(3.9, cx)), Math.min(26.8, cz)];
+    if (Math.abs(cx) <= 6.0 && cz > 15.0) {
+      return [Math.max(-5.35, Math.min(5.35, cx)), Math.min(45.6, cz)];
     }
-    if (Math.abs(cz) <= 4.4 && cx > 9.0) {
-      return [Math.min(26.8, cx), Math.max(-3.9, Math.min(3.9, cz))];
+    if (Math.abs(cz) <= 6.0 && cx > 15.0) {
+      return [Math.min(45.6, cx), Math.max(-5.35, Math.min(5.35, cz))];
     }
-    if (Math.abs(cz) <= 4.4 && cx < -9.0) {
-      return [Math.max(-26.8, cx), Math.max(-3.9, Math.min(3.9, cz))];
+    if (Math.abs(cz) <= 6.0 && cx < -15.0) {
+      return [Math.max(-45.6, cx), Math.max(-5.35, Math.min(5.35, cz))];
     }
-    const scale = 11.1 / Math.max(r, 0.001);
+    const scale = 17.6 / Math.max(r, 0.001);
     return [cx * scale, cz * scale];
   };
 
   public detectZone(x: number, z: number) {
-    if (z < -11.5 && Math.abs(x) < 5) return 'climate' as const;
-    if (z > 11.5 && Math.abs(x) < 5) return 'tech' as const;
-    if (x > 11.5 && Math.abs(z) < 5) return 'health' as const;
-    if (x < -11.5 && Math.abs(z) < 5) return 'insolite' as const;
+    if (z < -17.8 && Math.abs(x) < 6.5) return 'climate' as const;
+    if (z > 17.8 && Math.abs(x) < 6.5) return 'tech' as const;
+    if (x > 17.8 && Math.abs(z) < 6.5) return 'health' as const;
+    if (x < -17.8 && Math.abs(z) < 6.5) return 'insolite' as const;
     return 'rotunda' as const;
   }
 
   public dispose() {
+    this.disposed = true;
+    for (const mixer of this.mixers) mixer.stopAllAction();
+    this.mixers = [];
+    this.dracoLoader?.dispose();
     for (const d of this.disposables) d.dispose();
   }
 }

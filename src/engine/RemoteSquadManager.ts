@@ -95,10 +95,11 @@ export class RemoteSquadManager {
     }
   }
 
-  public triggerRemoteEmote(playerId: string) {
+  public triggerRemoteEmote(playerId: string, emote = 'wave') {
     const entry = this.entries.get(playerId);
     if (entry) {
-      entry.character.triggerJumpWave();
+      if (emote === 'door') entry.character.triggerDoorOpenAnim();
+      else entry.character.triggerJumpWave();
     }
   }
 

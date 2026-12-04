@@ -81,6 +81,16 @@ class SoundEngineImpl {
     this.playTone(587.33, 0.22, 0.06, 'sine', 0.06);
   }
 
+  public playDoorToggle(opening: boolean) {
+    if (opening) {
+      this.playTone(220, 0.2, 0, 'triangle', 0.055);
+      this.playTone(440, 0.24, 0.06, 'sine', 0.05);
+    } else {
+      this.playTone(360, 0.18, 0, 'triangle', 0.045);
+      this.playTone(196, 0.22, 0.06, 'sine', 0.04);
+    }
+  }
+
   public playRestoreChord() {
     const notes = [523.25, 659.25, 783.99, 987.77]; // Cmaj7 crystalline arpeggio
     notes.forEach((f, i) => this.playTone(f, 0.36, i * 0.07, 'triangle', 0.065));

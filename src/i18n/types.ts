@@ -191,6 +191,8 @@ export interface Dictionary {
     stackTitle: string;
     assetsTitle: string;
     assetsBody: string;
+    modelsTitle: string;
+    modelsSubtitle: string;
     backToMuseum: string;
   };
   oracle: {
@@ -350,5 +352,10 @@ export interface Dictionary {
     prepareTitle: string;
     prepareSubtitle: string;
     enterRoomBtn: string;
+    doorModeLabel: string;
+    doorModeAuto: string;
+    doorModeButton: string;
+    doorOpenAction: string;
+    doorCloseAction: string;
   };
 }

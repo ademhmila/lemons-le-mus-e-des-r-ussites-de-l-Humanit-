@@ -197,7 +197,9 @@ export const ar: Dictionary = {
     licenseBody: 'الشيفرة المصدرية لمشروع كرونوس 2046 منشورة تحت رخصة MIT الحرة (راجع ملف LICENSE في الجذر).',
     stackTitle: 'المكتبات مفتوحة المصدر',
     assetsTitle: 'الأصول ثلاثية الأبعاد والخطوط الحرة',
-    assetsBody: 'جميع المجسمات والخامات ثلاثية الأبعاد مولدة برمجياً عبر Three.js، مع أيقونات Material Symbols (Apache 2.0) وخطوط Google Fonts (OFL).',
+    assetsBody: 'هندسة المتحف والمنحوتات تجمع بين التوليد البرمجي في Three.js ونماذج ثلاثية أبعاد مفتوحة المصدر موثقة الحقوق (NASA Public Domain وKhronosGroup CC0 وQuaternius CC0)، مع أيقونات Material Symbols (Apache 2.0) وخطوط Google Fonts (OFL).',
+    modelsTitle: 'نماذج 3D مفتوحة المصدر (GitHub)',
+    modelsSubtitle: 'المصادر والتراخيص الموثّقة لجميع ملفات .glb المعروضة داخل قاعات المتحف:',
     backToMuseum: 'العودة للمتحف',
   },
   oracle: {
@@ -358,5 +360,10 @@ export const ar: Dictionary = {
     prepareTitle: 'جهّز رحلتك قبل الدخول',
     prepareSubtitle: 'اختر اللغة، شخصيتك، وطريقة استكشاف المتحف.',
     enterRoomBtn: 'ادخل الغرفة والمتحف',
+    doorModeLabel: 'طريقة فتح أبواب القاعات',
+    doorModeAuto: 'بالدفع / تلقائياً عند الاقتراب',
+    doorModeButton: 'عبر الزر [E]',
+    doorOpenAction: 'افتح الباب',
+    doorCloseAction: 'أغلق الباب',
   },
 };

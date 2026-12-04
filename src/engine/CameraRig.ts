@@ -24,7 +24,7 @@ export class CameraRig {
   }
 
   public zoom(deltaY: number) {
-    this.distance = Math.max(3.2, Math.min(8.2, this.distance + deltaY * 0.004));
+    this.distance = Math.max(3.2, Math.min(10.5, this.distance + deltaY * 0.004));
   }
 
   public resetBehind(playerYaw: number) {

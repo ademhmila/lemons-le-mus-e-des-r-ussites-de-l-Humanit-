@@ -83,7 +83,7 @@ export function MuseumExperience({
   const [commandOpen, setCommandOpen] = useState(false);
   const [showHints, setShowHints] = useState(false);
   const [simState, setSimState] = useState<LifeSimState>(() => createInitialLifeSimState());
-  const [playerPos, setPlayerPos] = useState({ x: localPlayer.x, z: 5.2 });
+  const [playerPos, setPlayerPos] = useState({ x: localPlayer.x, z: 7.2 });
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // Clear activeDefi flag immediately when entering/returning to the Museum
@@ -167,6 +167,9 @@ export function MuseumExperience({
       if (target.kind === 'command-chair') {
         engineRef.current?.sitInCommandChair();
         setCommandOpen(true);
+        return;
+      }
+      if (target.kind === 'door') {
         return;
       }
       const found = [...EXHIBITS, ...ephemeralExhibits].find((e) => e.id === target.id);
@@ -266,7 +269,7 @@ export function MuseumExperience({
 
   useEffect(() => {
     if (!lastRemoteEmote) return;
-    engineRef.current?.triggerRemoteEmote(lastRemoteEmote.playerId);
+    engineRef.current?.triggerRemoteEmote(lastRemoteEmote.playerId, lastRemoteEmote.emote);
   }, [lastRemoteEmote]);
 
   return (
@@ -327,7 +330,7 @@ export function MuseumExperience({
                 setNearestTarget(null);
                 if (nextMode === '3d') {
                   setActiveHallId('rotunda');
-                  setPlayerPos({ x: 0, z: 5.2 });
+                  setPlayerPos({ x: 0, z: 7.2 });
                 }
                 setViewMode(nextMode);
               }}
@@ -418,6 +421,7 @@ export function MuseumExperience({
             onZoneChange={handleZoneChange}
             onNearestTargetChange={setNearestTarget}
             onActivateTarget={handleActivateTarget}
+            onDoorAction={() => sendEmote('door')}
             onPlayerMove={(x, z, yaw, y = 0, sprint = false, seated = false) => {
               setPlayerPos({ x, z });
               updateLocalPose({

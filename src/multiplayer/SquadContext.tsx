@@ -33,7 +33,7 @@ interface SquadContextValue {
   localPlayer: SquadPlayerState;
   peers: SquadPlayerState[];
   activePing: TacticalPing | null;
-  lastRemoteEmote: { playerId: string; seq: number } | null;
+  lastRemoteEmote: { playerId: string; emote: string; seq: number } | null;
   defiScores: Record<string, DefiScoreEntry[]>;
   setLocalIdentity: (name: string, color: string, archetype?: CharacterArchetype) => void;
   connectRoom: (code: string) => void;
@@ -87,9 +87,11 @@ export function SquadProvider({
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const [peersMap, setPeersMap] = useState<Record<string, SquadPlayerState>>({});
   const [activePing, setActivePing] = useState<TacticalPing | null>(null);
-  const [lastRemoteEmote, setLastRemoteEmote] = useState<{ playerId: string; seq: number } | null>(
-    null,
-  );
+  const [lastRemoteEmote, setLastRemoteEmote] = useState<{
+    playerId: string;
+    emote: string;
+    seq: number;
+  } | null>(null);
   const [defiScores, setDefiScores] = useState<Record<string, DefiScoreEntry[]>>({});
 
   const [localPlayer, setLocalPlayer] = useState<SquadPlayerState>(() => ({
@@ -99,7 +101,7 @@ export function SquadProvider({
     archetype: 'chrono',
     x: 0,
     y: 0,
-    z: 5.2,
+    z: 7.2,
     yaw: Math.PI,
     sprint: false,
     airborne: false,
@@ -155,7 +157,7 @@ export function SquadProvider({
       }
     }
 
-    // Spread players slightly around the Rotunda entrance so spawning never stacks avatars on exact (0, 5.2)
+    // Spread players slightly around the Rotunda entrance so spawning never stacks avatars on exact (0, 7.2)
     const hashSeed = (instanceId.charCodeAt(0) * 31 + instanceId.charCodeAt(1)) % 7;
     const spawnOffsetX = Number(((hashSeed - 3) * 0.55).toFixed(2));
 
@@ -166,7 +168,7 @@ export function SquadProvider({
       color: savedColor,
       archetype: savedArchetype,
       x: spawnOffsetX,
-      z: 5.2,
+      z: 7.2,
       locale,
       updatedAt: Date.now(),
     };
@@ -212,8 +214,8 @@ export function SquadProvider({
         if (pingTimeoutRef.current !== null) clearTimeout(pingTimeoutRef.current);
         pingTimeoutRef.current = window.setTimeout(() => setActivePing(null), 9500);
       },
-      onEmote: (playerId) => {
-        setLastRemoteEmote({ playerId, seq: Date.now() });
+      onEmote: (playerId, emote) => {
+        setLastRemoteEmote({ playerId, emote, seq: Date.now() });
       },
       onMemoryRestored: (exhibitId, byName) => {
         restoreMemory(exhibitId);

@@ -19,6 +19,7 @@ interface MuseumCanvas3DProps {
   onZoneChange: (zone: HallId | 'rotunda') => void;
   onNearestTargetChange: (target: InteractableTarget | null) => void;
   onActivateTarget: (target: InteractableTarget) => void;
+  onDoorAction?: (hallId: HallId) => void;
   onPlayerMove?: (
     x: number,
     z: number,
@@ -39,6 +40,7 @@ export function MuseumCanvas3D({
   onZoneChange,
   onNearestTargetChange,
   onActivateTarget,
+  onDoorAction,
   onPlayerMove,
 }: MuseumCanvas3DProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -49,6 +51,7 @@ export function MuseumCanvas3D({
     theme,
     quality,
     motionPaused,
+    doorMode,
     restoredIds,
     ephemeralExhibits,
     setViewMode,
@@ -59,12 +62,14 @@ export function MuseumCanvas3D({
     onZoneChange,
     onNearestTargetChange,
     onActivateTarget,
+    onDoorAction,
     onPlayerMove,
   });
   cbRef.current = {
     onZoneChange,
     onNearestTargetChange,
     onActivateTarget,
+    onDoorAction,
     onPlayerMove,
   };
 
@@ -82,6 +87,7 @@ export function MuseumCanvas3D({
         theme,
         quality,
         motionPaused,
+        doorMode,
         initialX,
         localArchetype,
         localSuitColor,
@@ -91,6 +97,7 @@ export function MuseumCanvas3D({
           onZoneChange: (z) => cbRef.current.onZoneChange(z),
           onNearestTargetChange: (t) => cbRef.current.onNearestTargetChange(t),
           onActivateTarget: (t) => cbRef.current.onActivateTarget(t),
+          onDoorAction: (hallId) => cbRef.current.onDoorAction?.(hallId),
           onPlayerMove: (x, z, yaw, y, sprinting, seated) =>
             cbRef.current.onPlayerMove?.(x, z, yaw, y, sprinting, seated),
         },
@@ -128,6 +135,10 @@ export function MuseumCanvas3D({
   useEffect(() => {
     engineRef.current?.applyQuality(quality);
   }, [quality]);
+
+  useEffect(() => {
+    engineRef.current?.setDoorMode(doorMode);
+  }, [doorMode]);
 
   useEffect(() => {
     const eng = engineRef.current;

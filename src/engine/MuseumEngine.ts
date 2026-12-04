@@ -9,7 +9,13 @@ import { MuseumBuilder } from './MuseumBuilder';
 import { RemoteSquadManager } from './RemoteSquadManager';
 import { soundEngine } from './SoundEngine';
 import type { CharacterArchetype, SquadPlayerState } from '@/multiplayer/types';
-import type { EngineCallbacks, InteractableTarget, QualityTier, ThemeMode } from './types';
+import type {
+  DoorControlMode,
+  EngineCallbacks,
+  InteractableTarget,
+  QualityTier,
+  ThemeMode,
+} from './types';
 
 export class MuseumEngine {
   private container: HTMLElement;
@@ -32,6 +38,8 @@ export class MuseumEngine {
   private motionPaused = false;
   private currentZone: HallId | 'rotunda' = 'rotunda';
   private nearestTarget: InteractableTarget | null = null;
+  private lastNearestDoorOpen: boolean | null = null;
+  private latestRemotePlayers: SquadPlayerState[] = [];
   private lastReportedX = Number.NaN;
   private lastReportedZ = Number.NaN;
   private lastReportedYaw = Number.NaN;
@@ -51,6 +59,7 @@ export class MuseumEngine {
       theme: ThemeMode;
       quality: QualityTier;
       motionPaused: boolean;
+      doorMode?: DoorControlMode;
       initialX?: number;
       localArchetype?: CharacterArchetype;
       localSuitColor?: string;
@@ -88,11 +97,11 @@ export class MuseumEngine {
     this.setSceneBackground(options.theme);
 
     const aspect = width / height;
-    this.camera = new THREE.PerspectiveCamera(aspect < 0.85 ? 58 : 48, aspect, 0.1, 140);
+    this.camera = new THREE.PerspectiveCamera(aspect < 0.85 ? 58 : 48, aspect, 0.1, 220);
 
     this.setupLighting(options.theme);
 
-    this.builder = new MuseumBuilder(options.locale, options.theme);
+    this.builder = new MuseumBuilder(options.locale, options.theme, options.doorMode ?? 'auto');
     this.scene.add(this.builder.root);
 
     for (const id of options.restoredIds) {
@@ -110,7 +119,7 @@ export class MuseumEngine {
       suitColor: options.localSuitColor,
     });
     const startX = typeof options.initialX === 'number' && Number.isFinite(options.initialX) ? options.initialX : 0;
-    this.explorer.group.position.set(startX, 0, 5.2);
+    this.explorer.group.position.set(startX, 0, 7.2);
     this.explorer.setYawInstant(Math.PI);
     this.scene.add(this.explorer.group);
 
@@ -123,7 +132,7 @@ export class MuseumEngine {
     this.input = new InputController({
       onInteract: () => {
         if (this.nearestTarget) {
-          this.callbacks.onActivateTarget?.(this.nearestTarget);
+          this.activateTarget(this.nearestTarget);
         }
       },
       onJumpWave: () => {
@@ -137,11 +146,11 @@ export class MuseumEngine {
       },
       onQuickSlot: (slot) => {
         const presets: Array<[number, number, number]> = [
-          [0, 5.2, Math.PI], // 1: Rotunda
-          [0, -14.5, Math.PI], // 2: Energy & Space (North)
-          [14.5, 0, -Math.PI / 2], // 3: Biotech & Health (East)
-          [0, 22.0, 0], // 4: AI & Quantum Lounge (South)
-          [-14.5, 0, Math.PI / 2], // 5: Education & Robotics (West)
+          [0, 7.2, Math.PI], // 1: Rotunda
+          [0, -20.6, Math.PI], // 2: Energy & Space (North)
+          [20.6, 0, Math.PI / 2], // 3: Biotech & Health (East)
+          [0, 41.2, 0], // 4: AI & Quantum Lounge (South)
+          [-20.6, 0, -Math.PI / 2], // 5: Education & Robotics (West)
         ];
         const p = presets[slot - 1];
         if (p) this.teleportTo(p[0], p[1], p[2]);
@@ -171,14 +180,14 @@ export class MuseumEngine {
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.near = 2;
-    keyLight.shadow.camera.far = 60;
-    keyLight.shadow.camera.left = -28;
-    keyLight.shadow.camera.right = 28;
-    keyLight.shadow.camera.top = 28;
-    keyLight.shadow.camera.bottom = -28;
+    keyLight.shadow.camera.far = 90;
+    keyLight.shadow.camera.left = -50;
+    keyLight.shadow.camera.right = 50;
+    keyLight.shadow.camera.top = 50;
+    keyLight.shadow.camera.bottom = -50;
     this.scene.add(keyLight);
 
-    const fillLight = new THREE.PointLight(0x7c9eff, 1.8, 34);
+    const fillLight = new THREE.PointLight(0x7c9eff, 1.8, 52);
     fillLight.position.set(0, 5.5, 0);
     this.scene.add(fillLight);
   }
@@ -186,7 +195,7 @@ export class MuseumEngine {
   private setSceneBackground(theme: ThemeMode) {
     const bgHex = theme === 'dark' ? 0x090d1b : 0xdde3f4;
     this.scene.background = new THREE.Color(bgHex);
-    this.scene.fog = new THREE.FogExp2(bgHex, theme === 'dark' ? 0.014 : 0.009);
+    this.scene.fog = new THREE.FogExp2(bgHex, theme === 'dark' ? 0.008 : 0.005);
   }
 
   private handleResize() {
@@ -198,6 +207,24 @@ export class MuseumEngine {
     this.camera.fov = aspect < 0.85 ? 58 : 48;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
+  }
+
+  private activateTarget(target: InteractableTarget) {
+    if (target.kind === 'door') {
+      this.builder.toggleDoor(target.hallId);
+      this.explorer.triggerDoorOpenAnim();
+      this.callbacks.onDoorAction?.(target.hallId);
+      const refreshed = this.builder.findNearestTarget(
+        this.explorer.group.position.x,
+        this.explorer.group.position.z,
+        3.2,
+      );
+      this.nearestTarget = refreshed;
+      this.lastNearestDoorOpen = refreshed?.kind === 'door' ? refreshed.isOpen : null;
+      this.callbacks.onNearestTargetChange?.(refreshed);
+      return;
+    }
+    this.callbacks.onActivateTarget?.(target);
   }
 
   private handleCanvasTap(clientX: number, clientY: number) {
@@ -213,7 +240,7 @@ export class MuseumEngine {
       if (target) {
         this.walkTarget = null;
         this.builder.setWalkTargetIndicator(0, 0, false);
-        this.callbacks.onActivateTarget?.(target);
+        this.activateTarget(target);
         return;
       }
     }
@@ -253,7 +280,7 @@ export class MuseumEngine {
         this.builder.setWalkTargetIndicator(0, 0, false);
       }
       this.cameraRig.releaseFocus();
-      const maxSpeed = inputState.sprint ? 7.8 : 4.9;
+      const maxSpeed = inputState.sprint ? 9.6 : 6.2;
       const forwardX = Math.sin(this.cameraRig.yaw);
       const forwardZ = Math.cos(this.cameraRig.yaw);
       const rightX = -forwardZ;
@@ -270,7 +297,7 @@ export class MuseumEngine {
         this.builder.setWalkTargetIndicator(0, 0, false);
       } else {
         this.cameraRig.releaseFocus();
-        const walkSpeed = Math.min(5.2, Math.max(2.2, dist * 2.4));
+        const walkSpeed = Math.min(6.2, Math.max(2.4, dist * 2.6));
         desiredVx = (dx / dist) * walkSpeed;
         desiredVz = (dz / dist) * walkSpeed;
       }
@@ -313,8 +340,16 @@ export class MuseumEngine {
     const pz = this.explorer.group.position.z;
 
     const nearest = this.builder.findNearestTarget(px, pz, 3.2);
+    const doorStateChanged =
+      nearest?.kind === 'door' &&
+      this.nearestTarget?.kind === 'door' &&
+      (nearest.hallId !== this.nearestTarget.hallId ||
+        nearest.isOpen !== this.lastNearestDoorOpen ||
+        nearest.label !== this.nearestTarget.label);
+
     if (
       nearest?.kind !== this.nearestTarget?.kind ||
+      doorStateChanged ||
       (nearest?.kind === 'exhibit' &&
         this.nearestTarget?.kind === 'exhibit' &&
         nearest.id !== this.nearestTarget.id) ||
@@ -323,6 +358,7 @@ export class MuseumEngine {
         nearest.slug !== this.nearestTarget.slug)
     ) {
       this.nearestTarget = nearest;
+      this.lastNearestDoorOpen = nearest?.kind === 'door' ? nearest.isOpen : null;
       this.callbacks.onNearestTargetChange?.(nearest);
     }
 
@@ -351,7 +387,7 @@ export class MuseumEngine {
       this.callbacks.onPlayerMove?.(px, pz, curYaw, this.playerY, curSprint, curSeated);
     }
 
-    const speedRatio = Math.hypot(this.velX, this.velZ) / 4.9;
+    const speedRatio = Math.hypot(this.velX, this.velZ) / 6.2;
     this.explorer.update(
       dt,
       speedRatio,
@@ -361,7 +397,18 @@ export class MuseumEngine {
       curSprint,
     );
     this.remoteSquad.update(dt, this.motionPaused, px, pz);
-    this.builder.updateAnimations(this.elapsed, dt, this.motionPaused, px, pz);
+    this.builder.updateAnimations(
+      this.elapsed,
+      dt,
+      this.motionPaused,
+      px,
+      pz,
+      this.latestRemotePlayers,
+      (hallId) => {
+        this.explorer.triggerDoorOpenAnim();
+        this.callbacks.onDoorAction?.(hallId);
+      },
+    );
     this.cameraRig.update(
       this.camera,
       this.explorer.group.position,
@@ -388,7 +435,7 @@ export class MuseumEngine {
 
   public triggerInteract() {
     if (this.nearestTarget) {
-      this.callbacks.onActivateTarget?.(this.nearestTarget);
+      this.activateTarget(this.nearestTarget);
     }
   }
 
@@ -414,12 +461,12 @@ export class MuseumEngine {
     this.builder.setWalkTargetIndicator(0, 0, false);
     this.builder.setSeatedMode(true);
     this.explorer.setSeated(true);
-    this.explorer.group.position.set(0, 0, 23.6);
+    this.explorer.group.position.set(0, 0, 41.4);
     this.explorer.setYawInstant(0);
     // Focus camera right behind seated character looking at the Giant 3D TV!
     this.cameraRig.focusOn(
-      new THREE.Vector3(0, 2.35, 20.4),
-      new THREE.Vector3(0, 2.6, 27.1),
+      new THREE.Vector3(0, 2.55, 37.2),
+      new THREE.Vector3(0, 3.15, 46.02),
       this.motionPaused ? 0 : 700,
     );
     soundEngine.playTeleport();
@@ -428,7 +475,7 @@ export class MuseumEngine {
   public standUpFromCommandChair() {
     this.explorer.setSeated(false);
     this.builder.setSeatedMode(false);
-    this.explorer.group.position.set(0, 0, 22.0);
+    this.explorer.group.position.set(0, 0, 39.2);
     this.cameraRig.releaseFocus();
   }
 
@@ -453,6 +500,10 @@ export class MuseumEngine {
     this.playerVy = 0;
     this.builder.setWalkTargetIndicator(0, 0, false);
     const [cx, cz] = this.builder.clampPlayerPosition(x, z);
+    const destZone = this.builder.detectZone(cx, cz);
+    if (destZone !== 'rotunda') {
+      this.builder.openDoorForHall(destZone);
+    }
     this.cameraRig.releaseFocus();
     this.explorer.group.position.set(cx, 0, cz);
     this.explorer.setYawInstant(yaw);
@@ -505,7 +556,12 @@ export class MuseumEngine {
     this.explorer.setArchetype(archetype);
   }
 
+  public setDoorMode(mode: DoorControlMode) {
+    this.builder.setDoorMode(mode);
+  }
+
   public syncRemotePlayers(players: SquadPlayerState[]) {
+    this.latestRemotePlayers = players;
     this.remoteSquad.syncPlayers(players);
   }
 
@@ -514,8 +570,8 @@ export class MuseumEngine {
     soundEngine.playAlert(true);
   }
 
-  public triggerRemoteEmote(playerId: string) {
-    this.remoteSquad.triggerRemoteEmote(playerId);
+  public triggerRemoteEmote(playerId: string, emote: 'wave' | 'door' | string = 'wave') {
+    this.remoteSquad.triggerRemoteEmote(playerId, emote);
   }
 
   public capturePhotoDataUrl(): string {

@@ -91,7 +91,7 @@ function handleMessage(room, socket, rawText) {
       archetype: p.archetype === 'nova' || p.archetype === 'titan' || p.archetype === 'echo' ? p.archetype : 'chrono',
       x: Number.isFinite(p.x) ? p.x : 0,
       y: Number.isFinite(p.y) ? p.y : 0,
-      z: Number.isFinite(p.z) ? p.z : 5.2,
+      z: Number.isFinite(p.z) ? p.z : 7.2,
       yaw: Number.isFinite(p.yaw) ? p.yaw : Math.PI,
       sprint: Boolean(p.sprint),
       airborne: Boolean(p.airborne),
