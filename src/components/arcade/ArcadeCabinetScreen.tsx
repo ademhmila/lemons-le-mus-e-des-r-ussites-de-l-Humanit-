@@ -200,7 +200,11 @@ export function ArcadeCabinetScreen({
         bridge.submitScore(msg.score);
       } else if (msg.type === 'chronos:defi_event' && typeof msg.eventType === 'string') {
         bridge.sendEvent(msg.eventType, msg.payload ?? {});
-      } else if (msg.type === 'chronos:arcade_exit') {
+      } else if (
+        msg.type === 'chronos:arcade_exit' ||
+        msg.type === 'chronos:open_tour' ||
+        msg.type === 'chronos:open_exhibit'
+      ) {
         onExit();
       }
     };

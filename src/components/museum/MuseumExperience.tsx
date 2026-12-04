@@ -5,6 +5,7 @@ import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import type { ExhibitItem, HallId } from '@/data/types';
 import { EXHIBITS, FUTURE_EXHIBITS } from '@/data/exhibits';
+import { resolveExhibitByAnyId, resolveExhibitTour } from '@/data/mcpBridge';
 import { getHallById } from '@/data/halls';
 import { useArcadeSlots } from '@/arcade/useArcadeSlots';
 import type { MuseumEngine } from '@/engine/MuseumEngine';
@@ -75,6 +76,7 @@ export function MuseumExperience({
   const engineRef = useRef<MuseumEngine | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const pending3DActionRef = useRef<((eng: MuseumEngine) => void) | null>(null);
+  const urlBootHandledRef = useRef(false);
   const spawnedEphemeralIdsRef = useRef<Set<string>>(new Set(ephemeralExhibits.map((e) => e.id)));
   const { openSettings, welcomeRequest } = useAppShell();
   const [showWelcome, setShowWelcome] = useState(false);
@@ -91,6 +93,7 @@ export function MuseumExperience({
   const [simState, setSimState] = useState<LifeSimState>(() => createInitialLifeSimState());
   const [playerPos, setPlayerPos] = useState({ x: localPlayer.x, z: 7.2 });
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [customTourExhibits, setCustomTourExhibits] = useState<ExhibitItem[] | null>(null);
 
   // Clear activeDefi flag immediately when entering/returning to the Museum
   useEffect(() => {
@@ -145,16 +148,93 @@ export function MuseumExperience({
     [runOrDeferIn3D],
   );
 
+  const launchMcpTour = useCallback(
+    (rawIds: string[]) => {
+      const resolved = resolveExhibitTour(rawIds, ephemeralExhibits);
+      if (resolved.length === 0) return false;
+      const first = resolved[0];
+      setShowWelcome(false);
+      setActiveArcadeSlug(null);
+      setSelectedExhibit(null);
+      setCustomTourExhibits(resolved);
+      setTourActive(true);
+      setTourIndex(0);
+      runOrDeferIn3D((eng) => {
+        eng.teleportToExhibit(first.id, first.position);
+        eng.focusExhibitById(first.id, first.position);
+      });
+      showToast(`${dict.tour.guideName} • ${resolved.length}`);
+      return true;
+    },
+    [ephemeralExhibits, setTourActive, setTourIndex, runOrDeferIn3D, showToast, dict.tour.guideName],
+  );
+
+  const launchMcpExhibit = useCallback(
+    (rawId: string) => {
+      const found = resolveExhibitByAnyId(rawId, ephemeralExhibits);
+      if (!found) return false;
+      setShowWelcome(false);
+      setActiveArcadeSlug(null);
+      setSelectedExhibit(found);
+      runOrDeferIn3D((eng) => {
+        eng.teleportToExhibit(found.id, found.position);
+        eng.focusExhibitById(found.id, found.position);
+      });
+      return true;
+    },
+    [ephemeralExhibits, runOrDeferIn3D],
+  );
+
   useEffect(() => {
-    const paramRoom = new URLSearchParams(window.location.search).get('room');
+    if (urlBootHandledRef.current) return;
+    urlBootHandledRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const paramRoom = params.get('room');
     if (paramRoom) setInitialRoomCode(paramRoom.trim().toUpperCase().slice(0, 16));
+
+    const paramTour = params.get('tour');
+    const paramExhibit = params.get('exhibit');
+    const paramArcade = params.get('arcade');
+
+    if (paramTour) {
+      const ids = paramTour.split(',').map((s) => s.trim()).filter(Boolean);
+      if (launchMcpTour(ids)) return;
+    }
+    if (paramExhibit && launchMcpExhibit(paramExhibit)) {
+      return;
+    }
+    if (paramArcade) {
+      const normalized = /^[1-5]$/.test(paramArcade.trim())
+        ? `arcade-${paramArcade.trim()}`
+        : paramArcade.trim();
+      setActiveArcadeSlug(normalized);
+      setShowWelcome(false);
+      return;
+    }
+
     try {
       const seen = sessionStorage.getItem('chronos2046_intro_seen');
       if (!seen) setShowWelcome(true);
     } catch {
       setShowWelcome(true);
     }
-  }, []);
+  }, [launchMcpTour, launchMcpExhibit]);
+
+  // Listen to MCP bridge actions sent from Atari #5 (musee-mcp.onrender.com)
+  useEffect(() => {
+    const onMessage = (ev: MessageEvent) => {
+      if (!ev.data || typeof ev.data !== 'object') return;
+      const msg = ev.data as { type?: string; exhibitIds?: unknown; exhibitId?: unknown };
+      if (msg.type === 'chronos:open_tour' && Array.isArray(msg.exhibitIds)) {
+        const ids = msg.exhibitIds.filter((x): x is string => typeof x === 'string');
+        launchMcpTour(ids);
+      } else if (msg.type === 'chronos:open_exhibit' && typeof msg.exhibitId === 'string') {
+        launchMcpExhibit(msg.exhibitId);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [launchMcpTour, launchMcpExhibit]);
 
   useEffect(() => {
     if (welcomeRequest > 0) setShowWelcome(true);
@@ -186,7 +266,10 @@ export function MuseumExperience({
     engineRef.current?.updateArcadeCabinets(arcadeSlots, defiScores);
   }, [arcadeSlots, defiScores]);
 
-  const tourExhibits = useMemo(() => EXHIBITS, []);
+  const tourExhibits = useMemo(
+    () => (customTourExhibits && customTourExhibits.length > 0 ? customTourExhibits : EXHIBITS),
+    [customTourExhibits],
+  );
 
   const handleZoneChange = useCallback(
     (zone: HallId | 'rotunda') => {
@@ -250,13 +333,21 @@ export function MuseumExperience({
   const handleToggleTour = useCallback(() => {
     if (tourActive) {
       setTourActive(false);
+      setCustomTourExhibits(null);
       engineRef.current?.releaseFocus();
     } else {
+      setCustomTourExhibits(null);
       setTourActive(true);
       setTourIndex(0);
-      focusTourStop(0);
+      const first = EXHIBITS[0];
+      if (first) {
+        runOrDeferIn3D((eng) => {
+          eng.teleportToExhibit(first.id, first.position);
+          eng.focusExhibitById(first.id, first.position);
+        });
+      }
     }
-  }, [tourActive, setTourActive, setTourIndex, focusTourStop]);
+  }, [tourActive, setTourActive, setTourIndex, runOrDeferIn3D]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -536,6 +627,7 @@ export function MuseumExperience({
           }}
           onClose={() => {
             setTourActive(false);
+            setCustomTourExhibits(null);
             engineRef.current?.releaseFocus();
           }}
         />
