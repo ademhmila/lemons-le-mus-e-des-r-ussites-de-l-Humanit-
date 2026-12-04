@@ -1,4 +1,4 @@
-import type { LocalizedText } from '@/defis/types';
+import type { LocalizedText } from '@/arcade/types';
 
 export type HallId = 'climate' | 'health' | 'tech' | 'insolite';
 

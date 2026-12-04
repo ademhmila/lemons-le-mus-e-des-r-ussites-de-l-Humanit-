@@ -65,7 +65,10 @@ export default async function TimelinePage(props: {
                     {item.era === 'future' ? dict.timeline.eraFuture : dict.timeline.eraArchive}
                   </span>
                   {hall ? (
-                    <span className="m3-label-medium" style={{ color: hall.color }}>
+                    <span
+                      className="m3-label-medium chronos-accent-ink"
+                      style={{ '--chronos-accent': hall.color } as React.CSSProperties}
+                    >
                       • {hall.title[locale]}
                     </span>
                   ) : null}

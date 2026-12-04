@@ -119,7 +119,10 @@ export function ExhibitInspector({
           ) : null}
         </div>
 
-        <p className="m3-title-medium m-0" style={{ color: exhibit.accentColor }}>
+        <p
+          className="m3-title-medium m-0 chronos-accent-ink"
+          style={{ '--chronos-accent': exhibit.accentColor } as React.CSSProperties}
+        >
           {exhibit.tagline[locale]}
         </p>
 

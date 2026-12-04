@@ -80,8 +80,11 @@ export function SquadHUDButton({
         {peers.slice(0, 3).map((p) => (
           <span
             key={p.id}
-            className="w-2.5 h-2.5 rounded-full -ms-1 border border-[#0b0e1a]"
-            style={{ backgroundColor: p.color }}
+            className="w-2.5 h-2.5 rounded-full -ms-1 border"
+            style={{
+              backgroundColor: p.color,
+              borderColor: 'var(--md-sys-color-surface)',
+            }}
           />
         ))}
       </span>

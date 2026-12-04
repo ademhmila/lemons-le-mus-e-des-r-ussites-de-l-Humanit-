@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { HALLS } from '@/data/halls';
-import { DEFI_PLUGINS } from '@/defis/registry.generated';
+import { useArcadeSlots } from '@/arcade/useArcadeSlots';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import type { SquadPlayerState, TacticalPing } from '@/multiplayer/types';
@@ -30,6 +30,7 @@ export function MiniMapDialog({
   onTeleport: (x: number, z: number, yaw: number) => void;
   onOpenPortal: (slug: string) => void;
 }) {
+  const { slots: arcadeSlots } = useArcadeSlots();
   // Map expanded world [-48..48] -> SVG [0..280]
   const toSvg = (v: number) => 140 + (v / 48) * 124;
 
@@ -139,7 +140,7 @@ export function MiniMapDialog({
         <div className="w-full pt-2" style={{ borderTop: '1px solid var(--md-sys-color-outline-variant)' }}>
           <p className="m3-label-medium opacity-75 mb-2">{dict.minimap.defiPortals}</p>
           <div className="flex flex-wrap gap-2">
-            {DEFI_PLUGINS.slice(0, 5).map((p) => (
+            {arcadeSlots.slice(0, 5).map((p) => (
               <M3Button
                 key={p.slug}
                 variant="text"
@@ -148,7 +149,8 @@ export function MiniMapDialog({
                   onClose();
                   onOpenPortal(p.slug);
                 }}
-                style={{ color: p.portalColor }}
+                className="chronos-accent-ink"
+                style={{ '--chronos-accent': p.accentColor } as React.CSSProperties}
               >
                 #{p.slot} {p.title[locale]}
               </M3Button>

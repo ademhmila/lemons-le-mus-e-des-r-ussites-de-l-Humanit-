@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import type { Locale } from '@/i18n/config';
 import type { Dictionary } from '@/i18n/types';
 import type { ExhibitItem, HallId } from '@/data/types';
 import { EXHIBITS, FUTURE_EXHIBITS } from '@/data/exhibits';
 import { getHallById } from '@/data/halls';
+import { useArcadeSlots } from '@/arcade/useArcadeSlots';
 import type { MuseumEngine } from '@/engine/MuseumEngine';
 import type { InteractableTarget } from '@/engine/types';
 import { createInitialLifeSimState, type LifeSimState } from '@/engine/AgenticLifeSimulator';
@@ -18,6 +18,7 @@ import { M3Button } from '@/components/m3/M3Button';
 import { useAppShell } from '@/components/m3/AppShellContext';
 import { SquadHUDButton, SquadLiveRosterStrip, SquadTacticalOverlay, formatPingMessage } from '@/components/multiplayer/SquadHUD';
 import { SquadHubDialog } from '@/components/multiplayer/SquadHubDialog';
+import { AtariArcadeModal } from '@/components/arcade/AtariArcadeModal';
 import { WelcomeOverlay } from './WelcomeOverlay';
 import { MuseumActionsMenu } from './MuseumActionsMenu';
 import { MuseumCanvas3D } from './MuseumCanvas3D';
@@ -39,14 +40,12 @@ export function MuseumExperience({
   locale: Locale;
   dict: Dictionary;
 }) {
-  const router = useRouter();
   const {
     viewMode,
     setViewMode,
     restoredIds,
     ephemeralExhibits,
     motionPaused,
-    theme,
     activeHallId,
     setActiveHallId,
     tourActive,
@@ -63,11 +62,15 @@ export function MuseumExperience({
     peers,
     activePing,
     lastRemoteEmote,
+    defiScores,
     updateLocalPose,
     sendEmote,
     broadcastMemoryRestored,
     broadcastEphemeralCreated,
   } = useSquad();
+
+  const { slots: arcadeSlots, setSlots: setArcadeSlots } = useArcadeSlots();
+  const [activeArcadeSlug, setActiveArcadeSlug] = useState<string | null>(null);
 
   const engineRef = useRef<MuseumEngine | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -128,7 +131,7 @@ export function MuseumExperience({
   const handleWarpToPeer = useCallback(
     (peer: SquadPlayerState) => {
       if (peer.activeDefi) {
-        router.push(`/${locale}/defis/${peer.activeDefi}`);
+        setActiveArcadeSlug(peer.activeDefi);
         return;
       }
       runOrDeferIn3D((eng) => {
@@ -139,7 +142,7 @@ export function MuseumExperience({
         );
       });
     },
-    [locale, router, runOrDeferIn3D],
+    [runOrDeferIn3D],
   );
 
   useEffect(() => {
@@ -167,16 +170,21 @@ export function MuseumExperience({
     }
   };
 
-  // Sync live Agentic AI telemetry onto the Giant 3D TV screen
+  // Sync live Agentic AI telemetry onto the Giant 3D TV screen (locked dark high-contrast 3D canvas)
   useEffect(() => {
     engineRef.current?.updateTVScreen(
       locale,
-      theme,
+      'dark',
       simState.activeNews.headline[locale],
       `${simState.credits.toLocaleString()} CR`,
       simState.quantumJob.progress,
     );
-  }, [locale, theme, simState]);
+  }, [locale, simState]);
+
+  // Sync live Vercel URLs & Squad high scores onto the 5 3D Atari Arcade Cabinets
+  useEffect(() => {
+    engineRef.current?.updateArcadeCabinets(arcadeSlots, defiScores);
+  }, [arcadeSlots, defiScores]);
 
   const tourExhibits = useMemo(() => EXHIBITS, []);
 
@@ -196,7 +204,7 @@ export function MuseumExperience({
     (target: InteractableTarget) => {
       if (target.kind === 'portal') {
         soundEngine.playTeleport();
-        router.push(`/${locale}/defis/${target.slug}`);
+        setActiveArcadeSlug(target.slug);
         return;
       }
       if (target.kind === 'ephemeral-kiosk') {
@@ -224,7 +232,7 @@ export function MuseumExperience({
         engineRef.current?.focusExhibitById(found.id, found.position);
       }
     },
-    [router, locale, ephemeralExhibits],
+    [ephemeralExhibits],
   );
 
   const focusTourStop = useCallback(
@@ -282,7 +290,7 @@ export function MuseumExperience({
   const handleSpawnCustomExhibit = (item: ExhibitItem) => {
     spawnedEphemeralIdsRef.current.add(item.id);
     addEphemeralExhibit(item);
-    engineRef.current?.spawnEphemeralExhibit(item, locale, theme);
+    engineRef.current?.spawnEphemeralExhibit(item, locale, 'dark');
     broadcastEphemeralCreated(item);
     soundEngine.playRestoreChord();
     showToast(dict.ephemeral.createdToast);
@@ -299,10 +307,10 @@ export function MuseumExperience({
     for (const item of ephemeralExhibits) {
       if (!spawnedEphemeralIdsRef.current.has(item.id)) {
         spawnedEphemeralIdsRef.current.add(item.id);
-        eng.spawnEphemeralExhibit(item, locale, theme);
+        eng.spawnEphemeralExhibit(item, locale, 'dark');
       }
     }
-  }, [ephemeralExhibits, locale, theme]);
+  }, [ephemeralExhibits, locale]);
 
   // Spawn 3D Tactical Beacon on incoming ping & wave on remote emote
   useEffect(() => {
@@ -432,11 +440,12 @@ export function MuseumExperience({
               if (eng) {
                 eng.updateTVScreen(
                   locale,
-                  theme,
+                  'dark',
                   simState.activeNews.headline[locale],
                   `${simState.credits.toLocaleString()} CR`,
                   simState.quantumJob.progress,
                 );
+                eng.updateArcadeCabinets(arcadeSlots, defiScores);
                 const pending = pending3DActionRef.current;
                 if (pending) {
                   pending(eng);
@@ -494,6 +503,8 @@ export function MuseumExperience({
         <MuseumGallery2D
           locale={locale}
           dict={dict}
+          arcadeSlots={arcadeSlots}
+          onOpenArcade={(slug) => setActiveArcadeSlug(slug)}
           onSelectExhibit={(item) => setSelectedExhibit(item)}
           onTeleportExhibit={(ex) =>
             runOrDeferIn3D((eng) => eng.teleportToExhibit(ex.id, ex.position))
@@ -627,7 +638,7 @@ export function MuseumExperience({
         activePing={activePing}
         onClose={() => setMinimapOpen(false)}
         onTeleport={(x, z, yaw) => runOrDeferIn3D((eng) => eng.teleportTo(x, z, yaw))}
-        onOpenPortal={(slug) => router.push(`/${locale}/defis/${slug}`)}
+        onOpenPortal={(slug) => setActiveArcadeSlug(slug)}
       />
 
       {/* Co-Op Squad Tactical Comms Overlay (3D mode) & Hub Dialog */}
@@ -638,13 +649,25 @@ export function MuseumExperience({
           onWaveLocal={() => engineRef.current?.triggerJumpWave()}
           onTeleportToPing={(ping) => {
             if (ping.kind === 'join_defi' && ping.portalSlug) {
-              router.push(`/${locale}/defis/${ping.portalSlug}`);
+              setActiveArcadeSlug(ping.portalSlug);
               return;
             }
             runOrDeferIn3D((eng) => eng.teleportTo(ping.x, ping.z, Math.PI));
           }}
         />
       ) : null}
+
+      {/* Responsive 3D/2D Atari Arcade Cabinet CRT Overlay */}
+      <AtariArcadeModal
+        open={activeArcadeSlug !== null}
+        slots={arcadeSlots}
+        activeSlug={activeArcadeSlug}
+        locale={locale}
+        dict={dict}
+        onSelectSlot={(slug) => setActiveArcadeSlug(slug)}
+        onSlotsUpdated={setArcadeSlots}
+        onClose={() => setActiveArcadeSlug(null)}
+      />
 
       <SquadHubDialog
         open={squadOpen}

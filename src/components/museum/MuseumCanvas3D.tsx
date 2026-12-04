@@ -48,7 +48,6 @@ export function MuseumCanvas3D({
   const [webglError, setWebglError] = useState<string | null>(null);
 
   const {
-    theme,
     quality,
     motionPaused,
     doorMode,
@@ -85,7 +84,7 @@ export function MuseumCanvas3D({
     try {
       engine = new MuseumEngine(container, {
         locale,
-        theme,
+        theme: 'dark',
         quality,
         motionPaused,
         doorMode,
@@ -127,8 +126,8 @@ export function MuseumCanvas3D({
   }, []);
 
   useEffect(() => {
-    engineRef.current?.updateLocaleAndTheme(locale, theme);
-  }, [locale, theme]);
+    engineRef.current?.updateLocaleAndTheme(locale, 'dark');
+  }, [locale]);
 
   useEffect(() => {
     engineRef.current?.setMotionPaused(motionPaused);

@@ -7,6 +7,7 @@ const MAX_PAYLOAD_BYTES = 8192;
 const MAX_EPHEMERAL = 12;
 
 const rooms = new Map();
+const devArcadeSlots = new Map();
 
 function sanitizeRoomCode(raw) {
   const cleaned = String(raw || 'PUBLIC')
@@ -257,9 +258,108 @@ function handleMessage(room, socket, rawText) {
   }
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
   res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+
+  if (url.pathname === '/api/arcade') {
+    if (req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, slots: Array.from(devArcadeSlots.values()) }));
+      return;
+    }
+
+    if (req.method === 'DELETE') {
+      const slotParam = Number(url.searchParams.get('slot'));
+      if (slotParam >= 1 && slotParam <= 5) {
+        devArcadeSlots.delete(slotParam);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, slots: Array.from(devArcadeSlots.values()) }));
+        return;
+      }
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: 'Invalid slot' }));
+      return;
+    }
+
+    if (req.method === 'POST') {
+      let rawBody = '';
+      for await (const chunk of req) {
+        rawBody += chunk;
+        if (rawBody.length > 16384) break;
+      }
+      let body = {};
+      try {
+        body = JSON.parse(rawBody || '{}');
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Invalid JSON' }));
+        return;
+      }
+      const slotNum = Number(body.slot);
+      const rawUrl = String(body.vercelUrl || '').trim();
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Invalid URL' }));
+        return;
+      }
+      const cleanUrl = parsedUrl.origin + (parsedUrl.pathname === '/' ? '' : parsedUrl.pathname.replace(/\/+$/, ''));
+      let remoteMeta = null;
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 3000);
+        const metaRes = await fetch(new URL('/chronos-arcade.json', parsedUrl.origin).toString(), {
+          signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        if (metaRes.ok) remoteMeta = await metaRes.json();
+      } catch {}
+
+      const host = parsedUrl.hostname;
+      const pick = (a, b, fb) =>
+        (typeof a === 'string' && a.trim() ? a.trim() : '') ||
+        (typeof b === 'string' && b.trim() ? b.trim() : '') ||
+        fb;
+
+      const entry = {
+        slot: slotNum,
+        slug: `arcade-${slotNum}`,
+        status: 'online',
+        vercelUrl: cleanUrl,
+        title: {
+          fr: pick(body.title?.fr, remoteMeta?.title?.fr, host),
+          en: pick(body.title?.en, remoteMeta?.title?.en, host),
+          ar: pick(body.title?.ar, remoteMeta?.title?.ar, host),
+        },
+        subtitle: {
+          fr: pick(body.subtitle?.fr, remoteMeta?.subtitle?.fr, `Jeu en ligne • ${host}`),
+          en: pick(body.subtitle?.en, remoteMeta?.subtitle?.en, `Live game • ${host}`),
+          ar: pick(body.subtitle?.ar, remoteMeta?.subtitle?.ar, `لعبة مباشرة • ${host}`),
+        },
+        sponsor: pick(body.sponsor, remoteMeta?.sponsor, host),
+        accentColor: pick(body.accentColor, remoteMeta?.accentColor, ''),
+        controlsHint: pick(body.controlsHint, remoteMeta?.controlsHint, 'WASD / Arrows + Space'),
+        entryPath: pick(body.entryPath, remoteMeta?.entryPath, '/'),
+        updatedAt: Date.now(),
+      };
+      devArcadeSlots.set(slotNum, entry);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, slots: Array.from(devArcadeSlots.values()) }));
+      return;
+    }
+  }
+
   if (url.pathname === '/api/rooms') {
     const code = sanitizeRoomCode(url.searchParams.get('room'));
     const room = getRoom(code);

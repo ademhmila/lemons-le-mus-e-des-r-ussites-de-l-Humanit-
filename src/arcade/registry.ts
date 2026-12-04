@@ -1,0 +1,391 @@
+import type { ArcadeRegistrationInput, ArcadeSlotConfig, LocalizedText } from './types';
+
+const STORAGE_KEY = 'chronos2046_arcade_slots_v1';
+export const ARCADE_UPDATED_EVENT = 'chronos:arcade_updated';
+
+export const ARCADE_DEFAULT_SLOTS: ArcadeSlotConfig[] = [
+  {
+    slot: 1,
+    slug: 'arcade-1',
+    status: 'unconfigured',
+    title: {
+      fr: 'Borne Atari #1',
+      en: 'Atari Cabinet #1',
+      ar: 'جهاز أتاري #1',
+    },
+    subtitle: {
+      fr: 'Jeu Vercel #1 — Prêt à connecter',
+      en: 'Vercel Game #1 — Ready to link',
+      ar: 'لعبة Vercel #1 — جاهزة للربط',
+    },
+    sponsor: 'Atari Slot 1',
+    accentColor: '#00BFA5',
+    icon: 'sports_esports',
+    controlsHint: 'WASD / Arrows + Space',
+    vercelUrl: null,
+    entryPath: '/',
+    updatedAt: 0,
+  },
+  {
+    slot: 2,
+    slug: 'arcade-2',
+    status: 'unconfigured',
+    title: {
+      fr: 'Borne Atari #2',
+      en: 'Atari Cabinet #2',
+      ar: 'جهاز أتاري #2',
+    },
+    subtitle: {
+      fr: 'Jeu Vercel #2 — Prêt à connecter',
+      en: 'Vercel Game #2 — Ready to link',
+      ar: 'لعبة Vercel #2 — جاهزة للربط',
+    },
+    sponsor: 'Atari Slot 2',
+    accentColor: '#FF6B9D',
+    icon: 'gamepad',
+    controlsHint: 'WASD / Arrows + Space',
+    vercelUrl: null,
+    entryPath: '/',
+    updatedAt: 0,
+  },
+  {
+    slot: 3,
+    slug: 'arcade-3',
+    status: 'unconfigured',
+    title: {
+      fr: 'Borne Atari #3',
+      en: 'Atari Cabinet #3',
+      ar: 'جهاز أتاري #3',
+    },
+    subtitle: {
+      fr: 'Jeu Vercel #3 — Prêt à connecter',
+      en: 'Vercel Game #3 — Ready to link',
+      ar: 'لعبة Vercel #3 — جاهزة للربط',
+    },
+    sponsor: 'Atari Slot 3',
+    accentColor: '#7C9EFF',
+    icon: 'bolt',
+    controlsHint: 'WASD / Arrows + Space',
+    vercelUrl: null,
+    entryPath: '/',
+    updatedAt: 0,
+  },
+  {
+    slot: 4,
+    slug: 'arcade-4',
+    status: 'unconfigured',
+    title: {
+      fr: 'Borne Atari #4',
+      en: 'Atari Cabinet #4',
+      ar: 'جهاز أتاري #4',
+    },
+    subtitle: {
+      fr: 'Jeu Vercel #4 — Prêt à connecter',
+      en: 'Vercel Game #4 — Ready to link',
+      ar: 'لعبة Vercel #4 — جاهزة للربط',
+    },
+    sponsor: 'Atari Slot 4',
+    accentColor: '#F9AB00',
+    icon: 'extension',
+    controlsHint: 'WASD / Arrows + Space',
+    vercelUrl: null,
+    entryPath: '/',
+    updatedAt: 0,
+  },
+  {
+    slot: 5,
+    slug: 'arcade-5',
+    status: 'unconfigured',
+    title: {
+      fr: 'Borne Atari #5',
+      en: 'Atari Cabinet #5',
+      ar: 'جهاز أتاري #5',
+    },
+    subtitle: {
+      fr: 'Défi Vercel #5 — Prêt à connecter',
+      en: 'Vercel Challenge #5 — Ready to link',
+      ar: 'تحدي Vercel #5 — جاهز للربط',
+    },
+    sponsor: 'Atari Slot 5',
+    accentColor: '#C084FC',
+    icon: 'terminal',
+    controlsHint: 'Mouse / Keyboard',
+    vercelUrl: null,
+    entryPath: '/',
+    updatedAt: 0,
+  },
+];
+
+export function cloneDefaultSlots(): ArcadeSlotConfig[] {
+  return ARCADE_DEFAULT_SLOTS.map((s) => ({
+    ...s,
+    title: { ...s.title },
+    subtitle: { ...s.subtitle },
+  }));
+}
+
+export function getDefaultSlotBySlug(slug: string): ArcadeSlotConfig | undefined {
+  return ARCADE_DEFAULT_SLOTS.find((s) => s.slug === slug);
+}
+
+export function sanitizeVercelUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const u = new URL(withProto);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    return u.origin + (u.pathname === '/' ? '' : u.pathname.replace(/\/+$/, ''));
+  } catch {
+    return null;
+  }
+}
+
+export function buildIframeUrl(slot: ArcadeSlotConfig, locale: string, theme: 'light' | 'dark'): string | null {
+  if (!slot.vercelUrl) return null;
+  try {
+    const base = new URL(slot.vercelUrl);
+    const path = slot.entryPath && slot.entryPath.startsWith('/') ? slot.entryPath : `/${slot.entryPath || ''}`;
+    const full = new URL(path === '/' && base.pathname !== '/' ? base.pathname : path, base.origin);
+    full.searchParams.set('locale', locale);
+    full.searchParams.set('theme', theme);
+    full.searchParams.set('chronosSlot', String(slot.slot));
+    return full.toString();
+  } catch {
+    return null;
+  }
+}
+
+function normalizeColor(raw: unknown, fallback: string): string {
+  if (typeof raw === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.trim())) {
+    return raw.trim();
+  }
+  return fallback;
+}
+
+function mergeLocalized(raw: unknown, fallback: LocalizedText): LocalizedText {
+  if (!raw || typeof raw !== 'object') return fallback;
+  const r = raw as Record<string, unknown>;
+  return {
+    fr: typeof r.fr === 'string' && r.fr.trim() ? r.fr.trim().slice(0, 64) : fallback.fr,
+    en: typeof r.en === 'string' && r.en.trim() ? r.en.trim().slice(0, 64) : fallback.en,
+    ar: typeof r.ar === 'string' && r.ar.trim() ? r.ar.trim().slice(0, 64) : fallback.ar,
+  };
+}
+
+export function mergeSlotsWithDefaults(incoming: unknown): ArcadeSlotConfig[] {
+  const base = cloneDefaultSlots();
+  if (!Array.isArray(incoming)) return base;
+
+  for (const item of incoming) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const slotNum = Number(rec.slot);
+    const idx = base.findIndex((b) => b.slot === slotNum || b.slug === rec.slug);
+    if (idx < 0) continue;
+    const def = base[idx];
+    const cleanUrl = typeof rec.vercelUrl === 'string' ? sanitizeVercelUrl(rec.vercelUrl) : null;
+    base[idx] = {
+      ...def,
+      status: cleanUrl ? 'online' : 'unconfigured',
+      vercelUrl: cleanUrl,
+      title: mergeLocalized(rec.title, def.title),
+      subtitle: mergeLocalized(rec.subtitle, def.subtitle),
+      sponsor: typeof rec.sponsor === 'string' && rec.sponsor.trim() ? rec.sponsor.trim().slice(0, 48) : def.sponsor,
+      accentColor: normalizeColor(rec.accentColor, def.accentColor),
+      controlsHint:
+        typeof rec.controlsHint === 'string' && rec.controlsHint.trim()
+          ? rec.controlsHint.trim().slice(0, 48)
+          : def.controlsHint,
+      entryPath:
+        typeof rec.entryPath === 'string' && rec.entryPath.startsWith('/')
+          ? rec.entryPath.slice(0, 120)
+          : def.entryPath,
+      updatedAt: typeof rec.updatedAt === 'number' ? rec.updatedAt : Date.now(),
+    };
+  }
+  return base;
+}
+
+function readLocalSlots(): ArcadeSlotConfig[] {
+  if (typeof window === 'undefined') return cloneDefaultSlots();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return cloneDefaultSlots();
+    return mergeSlotsWithDefaults(JSON.parse(raw));
+  } catch {
+    return cloneDefaultSlots();
+  }
+}
+
+function writeLocalSlots(slots: ArcadeSlotConfig[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(slots));
+    window.dispatchEvent(new CustomEvent(ARCADE_UPDATED_EVENT, { detail: slots }));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function getApiCandidateUrls(): string[] {
+  if (typeof window === 'undefined') return [];
+  const list = [`${window.location.origin}/api/arcade`];
+  if (window.location.protocol === 'http:' && window.location.port !== '3001') {
+    list.push(`http://${window.location.hostname}:3001/api/arcade`);
+  }
+  return list;
+}
+
+async function fetchJsonWithTimeout(url: string, init?: RequestInit, ms = 3500): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function fetchArcadeSlots(): Promise<ArcadeSlotConfig[]> {
+  const urls = getApiCandidateUrls();
+  for (const endpoint of urls) {
+    try {
+      const res = await fetchJsonWithTimeout(endpoint, { cache: 'no-store' }, 2000);
+      if (!res.ok) continue;
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) continue;
+      const data = (await res.json()) as { ok?: boolean; slots?: unknown };
+      if (data?.ok && Array.isArray(data.slots)) {
+        const merged = mergeSlotsWithDefaults(data.slots);
+        writeLocalSlots(merged);
+        return merged;
+      }
+    } catch {
+      // Try next candidate
+    }
+  }
+  return readLocalSlots();
+}
+
+export async function registerArcadeSlot(input: ArcadeRegistrationInput): Promise<{
+  ok: boolean;
+  slots: ArcadeSlotConfig[];
+  source: 'api' | 'local';
+  error?: string;
+}> {
+  const cleanUrl = sanitizeVercelUrl(input.vercelUrl);
+  if (!cleanUrl) {
+    return { ok: false, slots: readLocalSlots(), source: 'local', error: 'Invalid URL' };
+  }
+
+  // Try remote /api/arcade (Cloudflare DO or local dev relay)
+  for (const endpoint of getApiCandidateUrls()) {
+    try {
+      const res = await fetchJsonWithTimeout(
+        endpoint,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...input, vercelUrl: cleanUrl }),
+        },
+        5000,
+      );
+      if (!res.ok) continue;
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) continue;
+      const data = (await res.json()) as { ok?: boolean; slots?: unknown };
+      if (data?.ok && Array.isArray(data.slots)) {
+        const merged = mergeSlotsWithDefaults(data.slots);
+        writeLocalSlots(merged);
+        return { ok: true, slots: merged, source: 'api' };
+      }
+    } catch {
+      // Fallback to next candidate
+    }
+  }
+
+  // Offline / pure static fallback: attempt direct browser fetch of /chronos-arcade.json
+  const current = readLocalSlots();
+  const idx = current.findIndex((s) => s.slot === input.slot);
+  if (idx < 0) {
+    return { ok: false, slots: current, source: 'local', error: 'Unknown slot' };
+  }
+
+  let remoteMeta: Record<string, unknown> | null = null;
+  try {
+    const manifestUrl = new URL('/chronos-arcade.json', cleanUrl).toString();
+    const res = await fetchJsonWithTimeout(manifestUrl, { mode: 'cors' }, 3000);
+    if (res.ok) {
+      remoteMeta = (await res.json()) as Record<string, unknown>;
+    }
+  } catch {
+    // Manifest optional
+  }
+
+  const def = current[idx];
+  const hostLabel = new URL(cleanUrl).hostname;
+  const fallbackTitle: LocalizedText = {
+    fr: input.title?.fr || hostLabel,
+    en: input.title?.en || hostLabel,
+    ar: input.title?.ar || hostLabel,
+  };
+  const fallbackSub: LocalizedText = {
+    fr: input.subtitle?.fr || `Connecté via ${hostLabel}`,
+    en: input.subtitle?.en || `Connected via ${hostLabel}`,
+    ar: input.subtitle?.ar || `متصل عبر ${hostLabel}`,
+  };
+
+  current[idx] = {
+    ...def,
+    status: 'online',
+    vercelUrl: cleanUrl,
+    title: mergeLocalized(remoteMeta?.title, fallbackTitle),
+    subtitle: mergeLocalized(remoteMeta?.subtitle, fallbackSub),
+    sponsor:
+      input.sponsor ||
+      (typeof remoteMeta?.sponsor === 'string' ? remoteMeta.sponsor : hostLabel),
+    accentColor: normalizeColor(input.accentColor ?? remoteMeta?.accentColor, def.accentColor),
+    controlsHint:
+      input.controlsHint ||
+      (typeof remoteMeta?.controlsHint === 'string' ? remoteMeta.controlsHint : def.controlsHint),
+    entryPath:
+      input.entryPath ||
+      (typeof remoteMeta?.entryPath === 'string' ? remoteMeta.entryPath : def.entryPath),
+    updatedAt: Date.now(),
+  };
+  writeLocalSlots(current);
+  return { ok: true, slots: current, source: 'local' };
+}
+
+export async function clearArcadeSlot(slot: number): Promise<ArcadeSlotConfig[]> {
+  for (const endpoint of getApiCandidateUrls()) {
+    try {
+      const res = await fetchJsonWithTimeout(
+        `${endpoint}?slot=${encodeURIComponent(String(slot))}`,
+        { method: 'DELETE' },
+        3500,
+      );
+      if (!res.ok) continue;
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) continue;
+      const data = (await res.json()) as { ok?: boolean; slots?: unknown };
+      if (data?.ok && Array.isArray(data.slots)) {
+        const merged = mergeSlotsWithDefaults(data.slots);
+        writeLocalSlots(merged);
+        return merged;
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
+  const current = readLocalSlots();
+  const def = cloneDefaultSlots().find((s) => s.slot === slot);
+  const idx = current.findIndex((s) => s.slot === slot);
+  if (idx >= 0 && def) {
+    current[idx] = def;
+    writeLocalSlots(current);
+  }
+  return current;
+}

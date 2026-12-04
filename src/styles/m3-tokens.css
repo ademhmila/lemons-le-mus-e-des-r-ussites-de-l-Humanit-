@@ -157,6 +157,9 @@
   --md-sys-color-outline: var(--md-light-outline);
   --md-sys-color-outline-variant: var(--md-light-outline-variant);
   --md-sys-color-scrim: var(--md-light-scrim);
+  --chronos-glow-primary: rgba(46, 67, 196, 0.16);
+  --chronos-glow-secondary: rgba(0, 107, 96, 0.16);
+  --chronos-glow-tertiary: rgba(148, 93, 0, 0.16);
 }
 
 :root[data-theme='dark'] {

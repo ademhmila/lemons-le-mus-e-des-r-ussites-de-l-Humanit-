@@ -126,6 +126,10 @@ export class ChronosSquadRoom extends DurableObject<Env> {
       });
     }
 
+    if (url.pathname === '/internal/arcade') {
+      return this.handleArcadeInternal(request, url);
+    }
+
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected WebSocket upgrade', { status: 426 });
     }
@@ -161,6 +165,107 @@ export class ChronosSquadRoom extends DurableObject<Env> {
       status: 101,
       webSocket: client,
     } as ResponseInit & { webSocket: WebSocket });
+  }
+
+  private async handleArcadeInternal(request: Request, url: URL): Promise<Response> {
+    const saved = (await this.ctx.storage.get<Record<string, unknown>[]>('arcade_slots_v1')) ?? [];
+    const bySlot = new Map<number, Record<string, unknown>>();
+    for (const entry of saved) {
+      const s = Number(entry?.slot);
+      if (s >= 1 && s <= 5) bySlot.set(s, entry);
+    }
+
+    if (request.method === 'GET') {
+      return Response.json({ ok: true, slots: Array.from(bySlot.values()) });
+    }
+
+    if (request.method === 'DELETE') {
+      const slotParam = Number(url.searchParams.get('slot'));
+      if (slotParam >= 1 && slotParam <= 5) {
+        bySlot.delete(slotParam);
+        const nextList = Array.from(bySlot.values());
+        await this.ctx.storage.put('arcade_slots_v1', nextList);
+        return Response.json({ ok: true, slots: nextList });
+      }
+      return Response.json({ ok: false, error: 'Invalid slot' }, { status: 400 });
+    }
+
+    if (request.method === 'POST') {
+      let body: Record<string, unknown>;
+      try {
+        body = (await request.json()) as Record<string, unknown>;
+      } catch {
+        return Response.json({ ok: false, error: 'Invalid JSON' }, { status: 400 });
+      }
+      const slotNum = Number(body.slot);
+      if (!Number.isInteger(slotNum) || slotNum < 1 || slotNum > 5) {
+        return Response.json({ ok: false, error: 'Slot must be 1..5' }, { status: 400 });
+      }
+      const rawUrl = safeStr(body.vercelUrl, 300);
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
+        if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+          throw new Error('protocol');
+        }
+      } catch {
+        return Response.json({ ok: false, error: 'Invalid Vercel URL' }, { status: 400 });
+      }
+
+      const cleanOriginUrl = parsedUrl.origin + (parsedUrl.pathname === '/' ? '' : parsedUrl.pathname.replace(/\/+$/, ''));
+      let remoteMeta: Record<string, unknown> | null = null;
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 3500);
+        const metaRes = await fetch(new URL('/chronos-arcade.json', parsedUrl.origin).toString(), {
+          signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        if (metaRes.ok) {
+          remoteMeta = (await metaRes.json()) as Record<string, unknown>;
+        }
+      } catch {
+        // Optional manifest
+      }
+
+      const host = parsedUrl.hostname;
+      const bodyTitle = (body.title ?? {}) as Record<string, unknown>;
+      const metaTitle = (remoteMeta?.title ?? {}) as Record<string, unknown>;
+      const bodySub = (body.subtitle ?? {}) as Record<string, unknown>;
+      const metaSub = (remoteMeta?.subtitle ?? {}) as Record<string, unknown>;
+
+      const pickStr = (a: unknown, b: unknown, fallback: string, max = 64) =>
+        safeStr(a, max, '') || safeStr(b, max, '') || fallback;
+
+      const entry: Record<string, unknown> = {
+        slot: slotNum,
+        slug: `arcade-${slotNum}`,
+        status: 'online',
+        vercelUrl: cleanOriginUrl,
+        title: {
+          fr: pickStr(bodyTitle.fr, metaTitle.fr, host),
+          en: pickStr(bodyTitle.en, metaTitle.en, host),
+          ar: pickStr(bodyTitle.ar, metaTitle.ar, host),
+        },
+        subtitle: {
+          fr: pickStr(bodySub.fr, metaSub.fr, `Jeu en ligne • ${host}`),
+          en: pickStr(bodySub.en, metaSub.en, `Live game • ${host}`),
+          ar: pickStr(bodySub.ar, metaSub.ar, `لعبة مباشرة • ${host}`),
+        },
+        sponsor: pickStr(body.sponsor, remoteMeta?.sponsor, host, 48),
+        accentColor: pickStr(body.accentColor, remoteMeta?.accentColor, '', 16),
+        controlsHint: pickStr(body.controlsHint, remoteMeta?.controlsHint, 'WASD / Arrows + Space', 48),
+        entryPath: pickStr(body.entryPath, remoteMeta?.entryPath, '/', 120),
+        updatedAt: Date.now(),
+      };
+
+      bySlot.set(slotNum, entry);
+      const nextList = Array.from(bySlot.values());
+      await this.ctx.storage.put('arcade_slots_v1', nextList);
+      return Response.json({ ok: true, slots: nextList });
+    }
+
+    return Response.json({ ok: false, error: 'Method not allowed' }, { status: 405 });
   }
 
   async webSocketMessage(ws: CfWebSocket, message: ArrayBuffer | string): Promise<void> {
@@ -423,6 +528,25 @@ const worker = {
       const res = await stub.fetch('https://internal/internal/status');
       const info = (await res.json()) as { activeCount: number; maxCount: number };
       return Response.json({ ok: true, room: requested, ...info });
+    }
+
+    if (url.pathname === '/api/arcade') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, {
+          status: 204,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type',
+          },
+        });
+      }
+      const stub = env.SQUAD_ROOM.get(env.SQUAD_ROOM.idFromName('__ARCADE_REGISTRY__'));
+      const internalReq = new Request(new URL(`/internal/arcade${url.search}`, 'https://internal'), request);
+      const resp = await stub.fetch(internalReq);
+      const headers = new Headers(resp.headers);
+      headers.set('Access-Control-Allow-Origin', '*');
+      return new Response(resp.body, { status: resp.status, headers });
     }
 
     return env.ASSETS.fetch(request);

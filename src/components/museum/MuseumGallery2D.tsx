@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import type { ArcadeSlotConfig } from '@/arcade/types';
 import type { ExhibitItem, HallId } from '@/data/types';
 import { HALLS, getHallById } from '@/data/halls';
 import { EXHIBITS, FUTURE_EXHIBITS, SEED_EPHEMERAL_EXHIBIT } from '@/data/exhibits';
@@ -13,12 +14,16 @@ import { M3Button } from '@/components/m3/M3Button';
 export function MuseumGallery2D({
   locale,
   dict,
+  arcadeSlots = [],
+  onOpenArcade,
   onSelectExhibit,
   onTeleportExhibit,
   onOpenPropose,
 }: {
   locale: Locale;
   dict: Dictionary;
+  arcadeSlots?: ArcadeSlotConfig[];
+  onOpenArcade?: (slug: string) => void;
   onSelectExhibit: (exhibit: ExhibitItem) => void;
   onTeleportExhibit?: (exhibit: ExhibitItem) => void;
   onOpenPropose: () => void;
@@ -89,14 +94,34 @@ export function MuseumGallery2D({
             aria-label={dict.hud.memoryCounter}
           >
             <div
-              className="h-full rounded-full transition-all duration-300"
+              className="h-full rounded-full transition-[width] duration-300"
               style={{
                 width: `${progressPct}%`,
-                background: 'linear-gradient(to right, var(--md-sys-color-primary), var(--md-sys-color-secondary))',
+                backgroundColor: 'var(--md-sys-color-secondary)',
               }}
             />
           </div>
         </div>
+
+        {arcadeSlots.length > 0 && onOpenArcade ? (
+          <div className="pt-2" style={{ borderTop: '1px solid var(--md-sys-color-outline-variant)' }}>
+            <p className="m3-label-medium opacity-75 m-0 mb-2">{dict.minimap.defiPortals}</p>
+            <div className="flex flex-wrap gap-2">
+              {arcadeSlots.map((slotCfg) => (
+                <M3Button
+                  key={slotCfg.slug}
+                  variant={slotCfg.status === 'online' ? 'tonal' : 'outlined'}
+                  icon={slotCfg.icon}
+                  onClick={() => onOpenArcade(slotCfg.slug)}
+                  className="chronos-accent-ink !min-h-[38px]"
+                  style={{ '--chronos-accent': slotCfg.accentColor } as React.CSSProperties}
+                >
+                  #{slotCfg.slot} {slotCfg.title[locale]}
+                </M3Button>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {/* Compact Sticky-Friendly Search & Filter Bar */}
@@ -187,7 +212,10 @@ export function MuseumGallery2D({
               >
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                    <span className="m3-label-large" style={{ color: item.accentColor }}>
+                    <span
+                      className="m3-label-large chronos-accent-ink"
+                      style={{ '--chronos-accent': item.accentColor } as React.CSSProperties}
+                    >
                       {item.year}
                     </span>
                     <span
@@ -209,7 +237,10 @@ export function MuseumGallery2D({
                     </span>
                   </div>
                   {hall ? (
-                    <p className="m3-label-medium opacity-75 m-0 mb-1" style={{ color: hall.color }}>
+                    <p
+                      className="m3-label-medium m-0 mb-1 chronos-accent-ink"
+                      style={{ '--chronos-accent': hall.color } as React.CSSProperties}
+                    >
                       {hall.title[locale]}
                     </p>
                   ) : null}

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { ArcadeSlotConfig } from '@/arcade/types';
 import type { ExhibitItem, HallId } from '@/data/types';
 import { FUTURE_EXHIBITS } from '@/data/exhibits';
 import type { Locale } from '@/i18n/config';
@@ -612,6 +613,13 @@ export class MuseumEngine {
   public syncRemotePlayers(players: SquadPlayerState[]) {
     this.latestRemotePlayers = players;
     this.remoteSquad.syncPlayers(players);
+  }
+
+  public updateArcadeCabinets(
+    slots: ArcadeSlotConfig[],
+    scoresBySlug: Record<string, Array<{ score: number }>> = {},
+  ) {
+    this.builder.updateArcadeCabinets(slots, scoresBySlug);
   }
 
   public spawnTacticalPing3D(x: number, z: number, label: string, colorHex: string) {

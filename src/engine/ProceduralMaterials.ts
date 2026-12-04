@@ -387,3 +387,118 @@ export function createPlayerBadgeTexture(label: string, accentColor: string): TH
   tex.anisotropy = 4;
   return tex;
 }
+
+/**
+ * Retro-futuristic 4:3 (512x384) CRT screen texture for the 3D Atari Arcade Cabinets
+ * matching PlaneGeometry(1.12, 0.84) in the Rotunda.
+ */
+export function createAtariCRTTexture(
+  slot: number,
+  title: string,
+  accentColor: string,
+  isOnline: boolean,
+  topScore: number,
+  locale: Locale,
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 384;
+  const ctx = canvas.getContext('2d')!;
+  drawAtariCRTCanvas(ctx, 512, 384, slot, title, accentColor, isOnline, topScore, locale);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+export function updateAtariCRTTexture(
+  tex: THREE.CanvasTexture,
+  slot: number,
+  title: string,
+  accentColor: string,
+  isOnline: boolean,
+  topScore: number,
+  locale: Locale,
+): void {
+  const canvas = tex.image as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  drawAtariCRTCanvas(ctx, canvas.width, canvas.height, slot, title, accentColor, isOnline, topScore, locale);
+  tex.needsUpdate = true;
+}
+
+function drawAtariCRTCanvas(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  slot: number,
+  title: string,
+  accentColor: string,
+  isOnline: boolean,
+  topScore: number,
+  locale: Locale,
+): void {
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, '#070b18');
+  grad.addColorStop(1, '#101936');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // CRT Scanlines
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+  for (let y = 0; y < h; y += 6) {
+    ctx.fillRect(0, y, w, 2);
+  }
+
+  // Pixel-bevel frame
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 8;
+  ctx.strokeRect(14, 14, w - 28, h - 28);
+
+  const fontStack =
+    locale === 'ar'
+      ? '"IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif'
+      : '"Plus Jakarta Sans", "Segoe UI", Roboto, sans-serif';
+
+  ctx.direction = locale === 'ar' ? 'rtl' : 'ltr';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Top status bar
+  ctx.fillStyle = isOnline ? 'rgba(0, 191, 165, 0.22)' : 'rgba(249, 171, 0, 0.2)';
+  ctx.beginPath();
+  ctx.roundRect(44, 34, w - 88, 44, 14);
+  ctx.fill();
+
+  ctx.fillStyle = isOnline ? '#53dbc9' : '#ffd166';
+  ctx.font = `700 22px ${fontStack}`;
+  const statusLabel = isOnline
+    ? `ATARI #${slot} • LIVE VERCEL`
+    : `ATARI #${slot} • ${locale === 'ar' ? 'جاهز للربط' : locale === 'en' ? 'INSERT URL' : 'PRÊT À LIER'}`;
+  ctx.fillText(statusLabel, w / 2, 56, w - 110);
+
+  // Title
+  ctx.fillStyle = '#f4f7ff';
+  ctx.font = `800 38px ${fontStack}`;
+  ctx.fillText(title, w / 2, 160, w - 72);
+
+  // Decorative retro pixel bars
+  ctx.fillStyle = accentColor;
+  for (let i = 0; i < 5; i++) {
+    const bw = 36 - i * 4;
+    ctx.fillRect(w / 2 - bw * 3 + i * (bw + 10), 218, bw, 8);
+  }
+
+  // High score or Play CTA
+  ctx.fillStyle = '#ffd166';
+  ctx.font = `700 24px ${fontStack}`;
+  const scoreLine =
+    topScore > 0
+      ? `HIGH SCORE: ${topScore.toLocaleString()}`
+      : locale === 'ar'
+        ? 'اضغط [E] أو انقر للعب'
+        : locale === 'en'
+          ? 'PRESS [E] OR TAP TO PLAY'
+          : 'APPUYEZ [E] OU TOUCHEZ POUR JOUER';
+  ctx.fillText(scoreLine, w / 2, 294, w - 70);
+}
