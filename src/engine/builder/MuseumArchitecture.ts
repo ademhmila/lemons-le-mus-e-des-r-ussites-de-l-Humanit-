@@ -667,11 +667,12 @@ export function buildDefiPortals(
     bezelMesh.position.set(0, 1.56, 0.25);
     bezelMesh.rotation.x = -0.16;
 
+    const isOnline = slotCfg.status === 'online';
     const crtTexture = createAtariCRTTexture(
       slotCfg.slot,
       slotCfg.title[locale],
       slotCfg.accentColor,
-      false,
+      isOnline,
       0,
       locale,
     );
@@ -739,7 +740,7 @@ export function buildDefiPortals(
       crtTexture,
       signTexture: signTex,
       accentColor: slotCfg.accentColor,
-      isOnline: false,
+      isOnline,
       topScore: 0,
       titleMap: slotCfg.title,
       subtitleMap: {

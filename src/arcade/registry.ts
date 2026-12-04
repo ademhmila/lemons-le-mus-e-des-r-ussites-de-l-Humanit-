@@ -1,30 +1,30 @@
 import type { ArcadeRegistrationInput, ArcadeSlotConfig, LocalizedText } from './types';
 
-const STORAGE_KEY = 'chronos2046_arcade_slots_v1';
+const STORAGE_KEY = 'chronos2046_arcade_slots_v2';
 export const ARCADE_UPDATED_EVENT = 'chronos:arcade_updated';
 
 export const ARCADE_DEFAULT_SLOTS: ArcadeSlotConfig[] = [
   {
     slot: 1,
     slug: 'arcade-1',
-    status: 'unconfigured',
+    status: 'online',
     title: {
-      fr: 'Borne Atari #1',
-      en: 'Atari Cabinet #1',
-      ar: 'جهاز أتاري #1',
+      fr: 'Casse-Site : Dino Breaker',
+      en: 'Site-Breaker: Dino Breaker',
+      ar: 'كاسّر الموقع: دينو بريكر',
     },
     subtitle: {
-      fr: 'Jeu Vercel #1 — Prêt à connecter',
-      en: 'Vercel Game #1 — Ready to link',
-      ar: 'لعبة Vercel #1 — جاهزة للربط',
+      fr: "Pulvérise les briques du web, fissures le sol et brise l'écran !",
+      en: 'Smash web bricks, crack the floor, and shatter the screen!',
+      ar: 'حطّم طوب الويب، شقّق الأرضية وكسّر الشاشة!',
     },
-    sponsor: 'Atari Slot 1',
-    accentColor: '#00BFA5',
+    sponsor: 'Lemons Studio',
+    accentColor: '#facc15',
     icon: 'sports_esports',
-    controlsHint: 'WASD / Arrows + Space',
-    vercelUrl: null,
+    controlsHint: 'Arrows / WASD + Space + Shift (or Touch)',
+    vercelUrl: 'https://lemons-casse-site.vercel.app',
     entryPath: '/',
-    updatedAt: 0,
+    updatedAt: 1,
   },
   {
     slot: 2,
@@ -185,10 +185,11 @@ export function mergeSlotsWithDefaults(incoming: unknown): ArcadeSlotConfig[] {
     if (idx < 0) continue;
     const def = base[idx];
     const cleanUrl = typeof rec.vercelUrl === 'string' ? sanitizeVercelUrl(rec.vercelUrl) : null;
+    const resolvedUrl = cleanUrl ?? def.vercelUrl;
     base[idx] = {
       ...def,
-      status: cleanUrl ? 'online' : 'unconfigured',
-      vercelUrl: cleanUrl,
+      status: resolvedUrl ? 'online' : 'unconfigured',
+      vercelUrl: resolvedUrl,
       title: mergeLocalized(rec.title, def.title),
       subtitle: mergeLocalized(rec.subtitle, def.subtitle),
       sponsor: typeof rec.sponsor === 'string' && rec.sponsor.trim() ? rec.sponsor.trim().slice(0, 48) : def.sponsor,
