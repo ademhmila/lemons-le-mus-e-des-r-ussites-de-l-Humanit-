@@ -16,10 +16,12 @@ import {
   EPHEMERAL_KIOSK_TITLE,
   LOUNGE_LABELS,
   MONOLITH_LABELS,
+  getLoungeSeatLayout,
   type ArchitectureMaterials,
   type ColliderCircle,
   type Disposable,
   type HallSignEntry,
+  type LoungeChairEntry,
   type PortalEntry,
 } from './types';
 
@@ -425,7 +427,7 @@ export function buildCentralMonolith(
   return [ring1, ring2];
 }
 
-/** Builds the South Hall End Theater (`z = 41.4..46.15`) Giant 2:1 TV and ergonomic Command Chair. */
+/** Builds the South Hall End Theater (`z = 39.4..46.15`) Giant 2:1 TV and pooled Solo/Squad Command Chairs. */
 export function buildCommandLounge(
   ctx: ArchitectureBuildContext,
   locale: Locale,
@@ -433,7 +435,7 @@ export function buildCommandLounge(
   tvHeadline: string,
   tvCredits: string,
   tvQuantumPct: number,
-): THREE.CanvasTexture {
+): { giantTVTex: THREE.CanvasTexture; loungeChairs: LoungeChairEntry[] } {
   const { root, interactableMeshes, colliders, targets, disposables } = ctx;
   const group = new THREE.Group();
 
@@ -451,9 +453,6 @@ export function buildCommandLounge(
   tvScreen.position.set(0, 3.2, 46.02);
   tvScreen.rotation.y = Math.PI;
 
-  const chairGroup = new THREE.Group();
-  chairGroup.position.set(0, 0, 41.4);
-
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x253054, roughness: 0.35, metalness: 0.65 });
   const cushionMat = new THREE.MeshStandardMaterial({ color: 0x3b4ec9, roughness: 0.55, metalness: 0.15 });
   const glowMat = new THREE.MeshStandardMaterial({ color: 0x53dbc9, emissive: 0x53dbc9, emissiveIntensity: 0.9 });
@@ -465,13 +464,13 @@ export function buildCommandLounge(
     depthWrite: false,
   });
 
-  const basePedGeo = new THREE.CylinderGeometry(0.45, 0.55, 0.36, 24);
+  const basePedGeo = new THREE.CylinderGeometry(0.45, 0.55, 0.36, 18);
   const seatGeo = new THREE.BoxGeometry(0.86, 0.14, 0.78);
   const backGeo = new THREE.BoxGeometry(0.84, 0.92, 0.14);
   const armGeo = new THREE.BoxGeometry(0.12, 0.28, 0.68);
-  const ringGeo = new THREE.RingGeometry(0.82, 0.96, 32);
+  const ringGeo = new THREE.RingGeometry(0.82, 0.96, 24);
   ringGeo.rotateX(-Math.PI / 2);
-  const hitGeo = new THREE.CylinderGeometry(1.1, 1.1, 2.2, 12);
+  const hitGeo = new THREE.CylinderGeometry(1.1, 1.1, 2.2, 10);
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 
   disposables.push(
@@ -488,40 +487,61 @@ export function buildCommandLounge(
     hitMat,
   );
 
-  const ped = new THREE.Mesh(basePedGeo, metalMat);
-  ped.position.y = 0.18;
-  const seat = new THREE.Mesh(seatGeo, cushionMat);
-  seat.position.set(0, 0.43, 0);
-  const backrest = new THREE.Mesh(backGeo, cushionMat);
-  backrest.position.set(0, 0.88, -0.34);
-  backrest.rotation.x = -0.14;
-  const armL = new THREE.Mesh(armGeo, glowMat);
-  armL.position.set(-0.46, 0.58, 0);
-  const armR = new THREE.Mesh(armGeo, glowMat);
-  armR.position.set(0.46, 0.58, 0);
-  const chairRing = new THREE.Mesh(ringGeo, chairRingMat);
-  chairRing.position.y = 0.018;
+  group.add(tvFrame, tvScreen);
 
-  const hitMesh = new THREE.Mesh(hitGeo, hitMat);
-  hitMesh.position.y = 1.1;
-  const target: InteractableTarget = {
-    kind: 'command-chair',
-    id: 'command-chair',
-    label: LOUNGE_LABELS[locale],
-    accentColor: '#53DBC9',
-    position: [0, 0, 41.4],
-  };
-  hitMesh.userData.target = target;
+  const soloSlot = getLoungeSeatLayout(1)[0];
+  const loungeChairs: LoungeChairEntry[] = [];
 
-  chairGroup.add(ped, seat, backrest, armL, armR, chairRing, hitMesh);
-  group.add(tvFrame, tvScreen, chairGroup);
+  for (let i = 0; i < 8; i++) {
+    const chairGroup = new THREE.Group();
+    const isPrimary = i === 0;
+    chairGroup.position.set(soloSlot.x, 0, soloSlot.z);
+    chairGroup.rotation.y = soloSlot.yaw;
+    chairGroup.visible = isPrimary;
+
+    const ped = new THREE.Mesh(basePedGeo, metalMat);
+    ped.position.y = 0.18;
+    const seat = new THREE.Mesh(seatGeo, cushionMat);
+    seat.position.set(0, 0.43, 0);
+    const backrest = new THREE.Mesh(backGeo, cushionMat);
+    backrest.position.set(0, 0.88, -0.34);
+    backrest.rotation.x = -0.14;
+    const armL = new THREE.Mesh(armGeo, glowMat);
+    armL.position.set(-0.46, 0.58, 0);
+    const armR = new THREE.Mesh(armGeo, glowMat);
+    armR.position.set(0.46, 0.58, 0);
+    const chairRing = new THREE.Mesh(ringGeo, chairRingMat);
+    chairRing.position.y = 0.018;
+
+    const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+    hitMesh.position.y = 1.1;
+
+    const target: InteractableTarget & { kind: 'command-chair' } = {
+      kind: 'command-chair',
+      id: 'command-chair',
+      label: LOUNGE_LABELS[locale],
+      accentColor: '#53DBC9',
+      position: isPrimary ? [soloSlot.x, 0, soloSlot.z] : [0, -999, 0],
+    };
+    hitMesh.userData.target = target;
+
+    chairGroup.add(ped, seat, backrest, armL, armR, chairRing, hitMesh);
+    group.add(chairGroup);
+
+    const collider: ColliderCircle = {
+      x: soloSlot.x,
+      z: soloSlot.z,
+      r: isPrimary ? 0.95 : 0,
+      id: `command-chair-${i}`,
+    };
+    interactableMeshes.push(hitMesh);
+    targets.push(target);
+    colliders.push(collider);
+    loungeChairs.push({ group: chairGroup, collider, target });
+  }
+
   root.add(group);
-
-  interactableMeshes.push(hitMesh);
-  targets.push(target);
-  colliders.push({ x: 0, z: 41.4, r: 1.0, id: 'command-chair' });
-
-  return giantTVTex;
+  return { giantTVTex, loungeChairs };
 }
 
 /** Builds the 5 perimeter Défi Portal arches around the Rotunda. */

@@ -76,7 +76,7 @@ export function clampPlayerPosition(
   let nz = z;
 
   for (const c of colliders) {
-    if (seatedMode && c.id === 'command-chair') continue;
+    if (seatedMode && c.id?.startsWith('command-chair')) continue;
     const dx = nx - c.x;
     const dz = nz - c.z;
     const dist = Math.hypot(dx, dz);
@@ -120,7 +120,7 @@ export function resolvePlayerMovement(
   let rvz = vz;
 
   for (const c of colliders) {
-    if (seatedMode && c.id === 'command-chair') continue;
+    if (seatedMode && c.id?.startsWith('command-chair')) continue;
     const dx = nextX - c.x;
     const dz = nextZ - c.z;
     const dist = Math.hypot(dx, dz);

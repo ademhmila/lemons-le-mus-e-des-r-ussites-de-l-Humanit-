@@ -33,6 +33,7 @@ import { MuseumGallery2D } from './MuseumGallery2D';
 import { AgenticCommandCenter } from './AgenticCommandCenter';
 import { OracleDialog } from './OracleDialog';
 import { PassportDialog } from './PassportDialog';
+import { StoryQuestHUD } from './StoryQuestHUD';
 
 export function MuseumExperience({
   locale,
@@ -53,7 +54,11 @@ export function MuseumExperience({
     setTourActive,
     tourIndex,
     setTourIndex,
+    storyArcadePlayed,
+    storyOracleVisited,
+    storyLoungeSeated,
     addEphemeralExhibit,
+    markStoryMilestone,
     announce,
   } = useMuseum();
 
@@ -72,6 +77,19 @@ export function MuseumExperience({
 
   const { slots: arcadeSlots, setSlots: setArcadeSlots } = useArcadeSlots();
   const [activeArcadeSlug, setActiveArcadeSlug] = useState<string | null>(null);
+
+  const isSquadMode = peers.length > 0;
+  const squadCount = isSquadMode ? Math.min(8, 1 + peers.length) : 1;
+  const localSeatIndex = useMemo(() => {
+    if (!isSquadMode) return 0;
+    const ids = [localPlayer.id, ...peers.map((p) => p.id)].sort();
+    const idx = ids.indexOf(localPlayer.id);
+    return idx >= 0 ? idx : 0;
+  }, [isSquadMode, localPlayer.id, peers]);
+
+  const storyArcadeDone = storyArcadePlayed || Object.keys(defiScores).length > 0;
+  const storyOracleDone = storyOracleVisited || ephemeralExhibits.length > 0;
+  const storyCompleteRef = useRef(false);
 
   const engineRef = useRef<MuseumEngine | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -266,6 +284,22 @@ export function MuseumExperience({
     engineRef.current?.updateArcadeCabinets(arcadeSlots, defiScores);
   }, [arcadeSlots, defiScores]);
 
+  // Sync dynamic Solo (1 chair) / Squad (N chairs) seating in the South Hall TV Lounge
+  useEffect(() => {
+    engineRef.current?.syncLoungeSquad(squadCount, localSeatIndex);
+  }, [squadCount, localSeatIndex]);
+
+  // Celebrate Story Completion (4/4) once per session
+  useEffect(() => {
+    const allDone =
+      restoredIds.length >= 2 && storyArcadeDone && storyOracleDone && storyLoungeSeated;
+    if (allDone && !storyCompleteRef.current) {
+      storyCompleteRef.current = true;
+      engineRef.current?.triggerAnniversaryBurst();
+      soundEngine.playCelebration();
+    }
+  }, [restoredIds.length, storyArcadeDone, storyOracleDone, storyLoungeSeated]);
+
   const tourExhibits = useMemo(
     () => (customTourExhibits && customTourExhibits.length > 0 ? customTourExhibits : EXHIBITS),
     [customTourExhibits],
@@ -287,20 +321,24 @@ export function MuseumExperience({
     (target: InteractableTarget) => {
       if (target.kind === 'portal') {
         soundEngine.playTeleport();
+        markStoryMilestone('arcade');
         setActiveArcadeSlug(target.slug);
         return;
       }
       if (target.kind === 'ephemeral-kiosk') {
         soundEngine.playClick();
+        markStoryMilestone('oracle');
         setEphemeralOpen(true);
         return;
       }
       if (target.kind === 'monolith-oracle') {
         soundEngine.playClick();
+        markStoryMilestone('oracle');
         setOracleOpen(true);
         return;
       }
       if (target.kind === 'command-chair') {
+        markStoryMilestone('lounge');
         engineRef.current?.sitInCommandChair();
         setCommandOpen(true);
         return;
@@ -315,8 +353,34 @@ export function MuseumExperience({
         engineRef.current?.focusExhibitById(found.id, found.position);
       }
     },
-    [ephemeralExhibits],
+    [ephemeralExhibits, markStoryMilestone],
   );
+
+  const handleGoToMemories = useCallback(() => {
+    const nextExhibit =
+      FUTURE_EXHIBITS.find((e) => !restoredIds.includes(e.id)) ?? FUTURE_EXHIBITS[0];
+    if (nextExhibit) {
+      runOrDeferIn3D((eng) => {
+        eng.teleportToExhibit(nextExhibit.id, nextExhibit.position);
+        eng.focusExhibitById(nextExhibit.id, nextExhibit.position);
+      });
+    }
+  }, [restoredIds, runOrDeferIn3D]);
+
+  const handleGoToAtari = useCallback(() => {
+    markStoryMilestone('arcade');
+    setActiveArcadeSlug('arcade-1');
+  }, [markStoryMilestone]);
+
+  const handleGoToOracle = useCallback(() => {
+    markStoryMilestone('oracle');
+    runOrDeferIn3D((eng) => eng.teleportTo(0, 3.8, Math.PI));
+    setOracleOpen(true);
+  }, [markStoryMilestone, runOrDeferIn3D]);
+
+  const handleGoToLounge = useCallback(() => {
+    runOrDeferIn3D((eng) => eng.teleportTo(0, 38.8, 0));
+  }, [runOrDeferIn3D]);
 
   const focusTourStop = useCallback(
     (idx: number) => {
@@ -515,6 +579,23 @@ export function MuseumExperience({
           onOpenHub={() => setSquadOpen(true)}
           onWarpToPeer={handleWarpToPeer}
         />
+
+        {!showWelcome ? (
+          <StoryQuestHUD
+            locale={locale}
+            isSquad={isSquadMode}
+            squadCount={squadCount}
+            restoredCount={restoredIds.length}
+            ephemeralCount={ephemeralExhibits.length}
+            arcadePlayed={storyArcadeDone}
+            oracleVisited={storyOracleDone}
+            loungeSeated={storyLoungeSeated}
+            onGoToHall={handleGoToMemories}
+            onGoToAtari={handleGoToAtari}
+            onGoToOracle={handleGoToOracle}
+            onGoToLounge={handleGoToLounge}
+          />
+        ) : null}
       </header>
 
       {/* Main Content: 3D Museum or Fixed Accessible 2D Gallery */}
@@ -537,6 +618,7 @@ export function MuseumExperience({
                   simState.quantumJob.progress,
                 );
                 eng.updateArcadeCabinets(arcadeSlots, defiScores);
+                eng.syncLoungeSquad(squadCount, localSeatIndex);
                 const pending = pending3DActionRef.current;
                 if (pending) {
                   pending(eng);
@@ -756,7 +838,10 @@ export function MuseumExperience({
         activeSlug={activeArcadeSlug}
         locale={locale}
         dict={dict}
-        onSelectSlot={(slug) => setActiveArcadeSlug(slug)}
+        onSelectSlot={(slug) => {
+          markStoryMilestone('arcade');
+          setActiveArcadeSlug(slug);
+        }}
         onSlotsUpdated={setArcadeSlots}
         onClose={() => setActiveArcadeSlug(null)}
       />

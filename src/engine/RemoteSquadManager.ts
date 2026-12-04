@@ -178,7 +178,7 @@ export class RemoteSquadManager {
       let desiredX = entry.targetX;
       let desiredZ = entry.targetZ;
       const dLocal = Math.hypot(desiredX - localX, desiredZ - localZ);
-      if (dLocal < 0.9) {
+      if (!entry.seated && dLocal < 0.9) {
         const angle = ((id.charCodeAt(0) * 1.7 + id.charCodeAt(1) * 0.9) % (Math.PI * 2));
         desiredX += Math.cos(angle) * 1.05;
         desiredZ += Math.sin(angle) * 1.05;

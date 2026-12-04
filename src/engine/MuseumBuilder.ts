@@ -15,12 +15,15 @@ import {
   LOUNGE_LABELS,
   MONOLITH_LABELS,
   TV_DEFAULT_HEADLINES,
+  getLoungeSeatLayout,
   trackObject3DDisposables,
   type AnimatedExhibitEntry,
   type ArchitectureMaterials,
   type ColliderCircle,
   type Disposable,
   type HallSignEntry,
+  type LoungeChairEntry,
+  type LoungeSeatSlot,
   type PortalEntry,
   type SculptureSpinPart,
 } from './builder/types';
@@ -73,6 +76,15 @@ export class MuseumBuilder {
   private kioskSignTex: THREE.CanvasTexture | null = null;
 
   private giantTVTex: THREE.CanvasTexture | null = null;
+  private loungeChairs: LoungeChairEntry[] = [];
+  private sharedPlinthAssets: {
+    baseGeo: THREE.CylinderGeometry;
+    ringGeo: THREE.TorusGeometry;
+    coneGeo: THREE.CylinderGeometry;
+    haloGeo: THREE.RingGeometry;
+    hitGeo: THREE.CylinderGeometry;
+    hitMat: THREE.MeshBasicMaterial;
+  } | null = null;
   private tvHeadline = '';
   private tvCredits = '248,500 CR';
   private tvQuantumPct = 45;
@@ -131,7 +143,7 @@ export class MuseumBuilder {
     this.kioskHolo = ephemeralBay.kioskHolo;
     this.kioskSignTex = ephemeralBay.kioskSignTex;
 
-    this.giantTVTex = buildCommandLounge(
+    const lounge = buildCommandLounge(
       ctx,
       locale,
       theme,
@@ -139,6 +151,8 @@ export class MuseumBuilder {
       this.tvCredits,
       this.tvQuantumPct,
     );
+    this.giantTVTex = lounge.giantTVTex;
+    this.loungeChairs = lounge.loungeChairs;
     this.starPoints = buildStarfield(this.root, theme, this.disposables);
     this.guideBeads = buildGuideBeads(this.root, this.disposables);
     this.walkTargetGroup = buildWalkTargetIndicator(this.root, this.disposables);
@@ -166,6 +180,20 @@ export class MuseumBuilder {
 
     group.position.set(px, 0, pz);
 
+    if (!this.sharedPlinthAssets) {
+      const baseGeo = new THREE.CylinderGeometry(0.68, 0.78, 0.96, 18);
+      const ringGeo = new THREE.TorusGeometry(0.7, 0.04, 8, 24);
+      ringGeo.rotateX(Math.PI / 2);
+      const coneGeo = new THREE.CylinderGeometry(0.46, 0.66, 0.72, 18, 1, true);
+      const haloGeo = new THREE.RingGeometry(0.84, 1.02, 24);
+      haloGeo.rotateX(-Math.PI / 2);
+      const hitGeo = new THREE.CylinderGeometry(0.95, 0.95, 2.5, 10);
+      const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+      this.sharedPlinthAssets = { baseGeo, ringGeo, coneGeo, haloGeo, hitGeo, hitMat };
+      this.disposables.push(baseGeo, ringGeo, coneGeo, haloGeo, hitGeo, hitMat);
+    }
+
+    const { baseGeo, ringGeo, coneGeo, haloGeo, hitGeo, hitMat } = this.sharedPlinthAssets;
     const isRestoredInitially = item.era === 'archive' || item.era === 'ephemeral';
     const plinthMat = new THREE.MeshStandardMaterial({
       color: theme === 'dark' ? 0x1b2340 : 0xd5dcf0,
@@ -178,10 +206,6 @@ export class MuseumBuilder {
       emissiveIntensity: isRestoredInitially ? 1.1 : 0.35,
       roughness: 0.25,
     });
-    const baseGeo = new THREE.CylinderGeometry(0.68, 0.78, 0.96, 24);
-    const ringGeo = new THREE.TorusGeometry(0.7, 0.04, 10, 32);
-    ringGeo.rotateX(Math.PI / 2);
-    const coneGeo = new THREE.CylinderGeometry(0.46, 0.66, 0.72, 24, 1, true);
     const coneMat = new THREE.MeshBasicMaterial({
       color: item.accentColor,
       transparent: true,
@@ -189,8 +213,6 @@ export class MuseumBuilder {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const haloGeo = new THREE.RingGeometry(0.84, 1.02, 32);
-    haloGeo.rotateX(-Math.PI / 2);
     const haloMat = new THREE.MeshBasicMaterial({
       color: item.accentColor,
       transparent: true,
@@ -198,21 +220,8 @@ export class MuseumBuilder {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const hitGeo = new THREE.CylinderGeometry(0.95, 0.95, 2.5, 12);
-    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 
-    this.disposables.push(
-      plinthMat,
-      ringMat,
-      baseGeo,
-      ringGeo,
-      coneGeo,
-      coneMat,
-      haloGeo,
-      haloMat,
-      hitGeo,
-      hitMat,
-    );
+    this.disposables.push(plinthMat, ringMat, coneMat, haloMat);
 
     const base = new THREE.Mesh(baseGeo, plinthMat);
     base.position.y = 0.48;
@@ -355,6 +364,11 @@ export class MuseumBuilder {
   public triggerAnniversaryBurst(): void {
     if (this.burstPoints) {
       this.root.remove(this.burstPoints);
+      this.burstPoints.geometry.dispose();
+      if (this.burstPoints.material instanceof THREE.Material) {
+        this.burstPoints.material.dispose();
+      }
+      this.burstPoints = null;
     }
     const count = 64;
     const pos = new Float32Array(count * 3);
@@ -380,6 +394,7 @@ export class MuseumBuilder {
   public setExhibitRestored(id: string, animateFx: boolean): void {
     const entry = this.exhibitMap.get(id);
     if (!entry) return;
+    if (entry.restored) return;
     entry.restored = true;
 
     if (!entry.sculptureGroup.userData.isGlb) {
@@ -438,6 +453,34 @@ export class MuseumBuilder {
         beamMat.dispose();
       },
     });
+  }
+
+  /** Dynamically shows 1 chair in Solo or N chairs matching the live Squad size. */
+  public syncLoungeChairs(squadCount: number): void {
+    const seats = getLoungeSeatLayout(squadCount);
+    for (let i = 0; i < this.loungeChairs.length; i++) {
+      const chair = this.loungeChairs[i];
+      const slot = seats[i];
+      if (slot) {
+        chair.group.visible = true;
+        chair.group.position.set(slot.x, 0, slot.z);
+        chair.group.rotation.y = slot.yaw;
+        chair.collider.x = slot.x;
+        chair.collider.z = slot.z;
+        chair.collider.r = 0.95;
+        chair.target.position = [slot.x, 0, slot.z];
+      } else {
+        chair.group.visible = false;
+        chair.collider.r = 0;
+        chair.target.position = [0, -999, 0];
+      }
+    }
+  }
+
+  public getLoungeSeatForPlayer(seatIndex: number, squadCount: number): LoungeSeatSlot {
+    const seats = getLoungeSeatLayout(squadCount);
+    const idx = Math.max(0, Math.min(seats.length - 1, seatIndex));
+    return seats[idx];
   }
 
   public updateTVScreen(

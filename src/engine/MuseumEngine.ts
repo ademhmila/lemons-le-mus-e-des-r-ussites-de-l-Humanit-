@@ -52,6 +52,11 @@ export class MuseumEngine {
   private playerVy = 0;
   private walkTarget: { x: number; z: number } | null = null;
   private disposed = false;
+  private squadCount = 1;
+  private localSeatIndex = 0;
+  private currentQuality: QualityTier = 'balanced';
+  private slowFrameStreak = 0;
+  private adaptiveSteppedDown = false;
 
   constructor(
     container: HTMLElement,
@@ -73,14 +78,15 @@ export class MuseumEngine {
     this.container = container;
     this.callbacks = options.callbacks;
     this.motionPaused = options.motionPaused;
+    this.currentQuality = options.quality;
 
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 240);
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: options.quality !== 'eco',
-      powerPreference: 'high-performance',
-      preserveDrawingBuffer: true,
+      antialias: options.quality === 'high',
+      powerPreference: options.quality === 'eco' ? 'low-power' : 'default',
+      preserveDrawingBuffer: false,
     });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
@@ -182,8 +188,8 @@ export class MuseumEngine {
 
     const keyLight = new THREE.DirectionalLight(0xfff4de, 1.4);
     keyLight.position.set(10, 18, 12);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.castShadow = this.currentQuality === 'high';
+    keyLight.shadow.mapSize.set(512, 512);
     keyLight.shadow.camera.near = 2;
     keyLight.shadow.camera.far = 90;
     keyLight.shadow.camera.left = -50;
@@ -265,7 +271,25 @@ export class MuseumEngine {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.loop);
 
-    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.lastTime = now;
+      return;
+    }
+
+    const rawMs = Math.max(1, now - this.lastTime);
+    if (!this.adaptiveSteppedDown && this.currentQuality !== 'eco') {
+      if (rawMs > 40) {
+        this.slowFrameStreak += 1;
+        if (this.slowFrameStreak >= 45) {
+          this.adaptiveSteppedDown = true;
+          this.applyQuality('eco');
+        }
+      } else {
+        this.slowFrameStreak = 0;
+      }
+    }
+
+    const dt = Math.min(0.05, Math.max(0.001, rawMs / 1000));
     this.lastTime = now;
     if (!this.motionPaused) {
       this.elapsed += dt;
@@ -466,11 +490,12 @@ export class MuseumEngine {
     this.builder.setWalkTargetIndicator(0, 0, false);
     this.builder.setSeatedMode(true);
     this.explorer.setSeated(true);
-    this.explorer.group.position.set(0, 0, 41.4);
-    this.explorer.setYawInstant(0);
+    const seat = this.builder.getLoungeSeatForPlayer(this.localSeatIndex, this.squadCount);
+    this.explorer.group.position.set(seat.x, 0, seat.z);
+    this.explorer.setYawInstant(seat.yaw);
     // Focus camera right behind seated character looking at the Giant 3D TV!
     this.cameraRig.focusOn(
-      new THREE.Vector3(0, 2.55, 37.2),
+      new THREE.Vector3(seat.x * 0.7, 2.55, seat.z - 4.2),
       new THREE.Vector3(0, 3.15, 46.02),
       this.motionPaused ? 0 : 700,
     );
@@ -478,10 +503,26 @@ export class MuseumEngine {
   }
 
   public standUpFromCommandChair() {
+    const seat = this.builder.getLoungeSeatForPlayer(this.localSeatIndex, this.squadCount);
     this.explorer.setSeated(false);
     this.builder.setSeatedMode(false);
-    this.explorer.group.position.set(0, 0, 39.2);
+    this.explorer.group.position.set(
+      seat.x - Math.sin(seat.yaw) * 1.9,
+      0,
+      Math.min(44.2, seat.z - Math.cos(seat.yaw) * 1.9),
+    );
     this.cameraRig.releaseFocus();
+  }
+
+  public syncLoungeSquad(squadCount: number, localSeatIndex = 0) {
+    this.squadCount = Math.max(1, Math.min(8, squadCount));
+    this.localSeatIndex = Math.max(0, Math.min(7, localSeatIndex));
+    this.builder.syncLoungeChairs(this.squadCount);
+    if (this.explorer.isSeated()) {
+      const seat = this.builder.getLoungeSeatForPlayer(this.localSeatIndex, this.squadCount);
+      this.explorer.group.position.set(seat.x, 0, seat.z);
+      this.explorer.setYawInstant(seat.yaw);
+    }
   }
 
   public updateTVScreen(
@@ -646,7 +687,8 @@ export class MuseumEngine {
   }
 
   public applyQuality(quality: QualityTier, width?: number, height?: number) {
-    const maxDpr = quality === 'high' ? 2 : quality === 'balanced' ? 1.5 : 1.0;
+    this.currentQuality = quality;
+    const maxDpr = quality === 'high' ? 1.75 : quality === 'balanced' ? 1.25 : 1.0;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.shadowMap.enabled = quality === 'high';
     const w = width ?? Math.max(this.container.clientWidth, 1);

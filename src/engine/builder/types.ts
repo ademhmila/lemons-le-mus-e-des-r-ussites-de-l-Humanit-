@@ -61,6 +61,49 @@ export interface HallSignEntry {
   signTexture: THREE.CanvasTexture;
 }
 
+export interface LoungeSeatSlot {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+export interface LoungeChairEntry {
+  group: THREE.Group;
+  collider: ColliderCircle;
+  target: InteractableTarget & { kind: 'command-chair' };
+}
+
+/**
+ * Computes theater seating positions in the South Hall TV Lounge:
+ * - Solo (count <= 1): 1 centered chair at (0, 41.4)
+ * - Squad (count 2..8): dynamic front/back rows facing the Giant 3D TV at (0, 3.2, 46.02)
+ */
+export function getLoungeSeatLayout(count: number): LoungeSeatSlot[] {
+  const n = Math.max(1, Math.min(8, count));
+  if (n === 1) {
+    return [{ x: 0, z: 41.4, yaw: 0 }];
+  }
+  const seats: LoungeSeatSlot[] = [];
+  const frontCount = Math.min(4, n);
+  const backCount = Math.max(0, n - 4);
+
+  const buildRow = (rowCount: number, z: number) => {
+    const spacing = rowCount <= 2 ? 2.1 : rowCount === 3 ? 1.85 : 1.75;
+    const totalWidth = (rowCount - 1) * spacing;
+    for (let i = 0; i < rowCount; i++) {
+      const x = -totalWidth / 2 + i * spacing;
+      const yaw = Math.atan2(-x, 46.02 - z);
+      seats.push({ x, z, yaw });
+    }
+  };
+
+  buildRow(frontCount, 41.6);
+  if (backCount > 0) {
+    buildRow(backCount, 39.4);
+  }
+  return seats;
+}
+
 export interface SculptureSpinPart {
   obj: THREE.Object3D;
   axis: 'x' | 'y' | 'z';

@@ -26,12 +26,16 @@ interface MuseumState {
   tourActive: boolean;
   tourIndex: number;
   timeWarpYear: number;
+  storyArcadePlayed: boolean;
+  storyOracleVisited: boolean;
+  storyLoungeSeated: boolean;
   announcement: string;
 }
 
 interface MuseumContextValue extends MuseumState {
   restoreMemory: (id: string) => void;
   addEphemeralExhibit: (item: ExhibitItem) => void;
+  markStoryMilestone: (key: 'arcade' | 'oracle' | 'lounge') => void;
   setViewMode: (mode: ViewMode) => void;
   setTheme: (theme: ThemeMode) => void;
   setHighContrast: (v: boolean) => void;
@@ -68,6 +72,9 @@ const DEFAULT_STATE: MuseumState = {
   tourActive: false,
   tourIndex: 0,
   timeWarpYear: 2046,
+  storyArcadePlayed: false,
+  storyOracleVisited: false,
+  storyLoungeSeated: false,
   announcement: '',
 };
 
@@ -87,6 +94,13 @@ export function MuseumProvider({ children }: { children: React.ReactNode }) {
       const isCompact =
         typeof window !== 'undefined' &&
         window.matchMedia('(max-width: 768px)').matches;
+      const devMem =
+        typeof navigator !== 'undefined' && 'deviceMemory' in navigator
+          ? Number((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8)
+          : 8;
+      const cores =
+        typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 8 : 8;
+      const isLowSpec = isCompact || devMem <= 4 || cores <= 4;
 
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<MuseumState>;
@@ -110,18 +124,21 @@ export function MuseumProvider({ children }: { children: React.ReactNode }) {
           quality:
             parsed.quality === 'high' || parsed.quality === 'eco'
               ? parsed.quality
-              : isCompact
+              : isLowSpec
                 ? 'eco'
                 : 'balanced',
           doorMode: parsed.doorMode === 'button' ? 'button' : 'auto',
           dpadMode: Boolean(parsed.dpadMode),
           swapTouchControls: Boolean(parsed.swapTouchControls),
+          storyArcadePlayed: Boolean(parsed.storyArcadePlayed),
+          storyOracleVisited: Boolean(parsed.storyOracleVisited),
+          storyLoungeSeated: Boolean(parsed.storyLoungeSeated),
         }));
       } else {
         setState((prev) => ({
           ...prev,
           motionPaused: prefersReduced,
-          quality: isCompact ? 'eco' : 'balanced',
+          quality: isLowSpec ? 'eco' : 'balanced',
         }));
       }
     } catch {
@@ -155,6 +172,9 @@ export function MuseumProvider({ children }: { children: React.ReactNode }) {
         doorMode: state.doorMode,
         dpadMode: state.dpadMode,
         swapTouchControls: state.swapTouchControls,
+        storyArcadePlayed: state.storyArcadePlayed,
+        storyOracleVisited: state.storyOracleVisited,
+        storyLoungeSeated: state.storyLoungeSeated,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
     } catch {
@@ -174,6 +194,9 @@ export function MuseumProvider({ children }: { children: React.ReactNode }) {
     state.doorMode,
     state.dpadMode,
     state.swapTouchControls,
+    state.storyArcadePlayed,
+    state.storyOracleVisited,
+    state.storyLoungeSeated,
   ]);
 
   const restoreMemory = useCallback((id: string) => {
@@ -191,6 +214,15 @@ export function MuseumProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const markStoryMilestone = useCallback((key: 'arcade' | 'oracle' | 'lounge') => {
+    setState((prev) => {
+      if (key === 'arcade' && !prev.storyArcadePlayed) return { ...prev, storyArcadePlayed: true };
+      if (key === 'oracle' && !prev.storyOracleVisited) return { ...prev, storyOracleVisited: true };
+      if (key === 'lounge' && !prev.storyLoungeSeated) return { ...prev, storyLoungeSeated: true };
+      return prev;
+    });
+  }, []);
+
   const announce = useCallback((msg: string) => {
     setState((prev) => ({ ...prev, announcement: msg }));
   }, []);
@@ -199,6 +231,7 @@ export function MuseumProvider({ children }: { children: React.ReactNode }) {
     ...state,
     restoreMemory,
     addEphemeralExhibit,
+    markStoryMilestone,
     setViewMode: (viewMode) => setState((p) => ({ ...p, viewMode })),
     setTheme: (theme) => setState((p) => ({ ...p, theme })),
     setHighContrast: (highContrast) => setState((p) => ({ ...p, highContrast })),

@@ -54,6 +54,7 @@ export class ExplorerCharacter {
   private prevAirborneY = 0;
   private landingSquash = 0;
   private seated = false;
+  private sitBlend = 0;
 
   private baseDisposables: Array<{ dispose: () => void }> = [];
   private bodyDisposables: Array<{ dispose: () => void }> = [];
@@ -552,7 +553,16 @@ export class ExplorerCharacter {
     const squashXZ = 1 + this.landingSquash * 0.55;
     this.bodyPivot.scale.set(squashXZ, squashY, squashXZ);
 
-    this.auraRing.visible = !this.seated && airborneY < 0.12;
+    const targetSit = this.seated ? 1 : 0;
+    if (motionPaused) {
+      this.sitBlend = targetSit;
+    } else {
+      const sitRate = Math.min(1, dt * 7.5);
+      this.sitBlend += (targetSit - this.sitBlend) * sitRate;
+      if (Math.abs(this.sitBlend - targetSit) < 0.002) this.sitBlend = targetSit;
+    }
+
+    this.auraRing.visible = this.sitBlend < 0.25 && airborneY < 0.12;
     if (this.auraRing.visible) {
       const auraPulse = isNearInteractable
         ? 1.18 + Math.sin(this.idleClock * 5) * 0.05
@@ -560,20 +570,28 @@ export class ExplorerCharacter {
       this.auraRing.scale.setScalar(auraPulse);
     }
 
-    if (this.seated) {
-      this.bodyPivot.position.y = -0.22;
-      this.bodyPivot.rotation.set(0, 0, 0);
-      this.leftLegPivot.rotation.x = -1.42;
-      this.rightLegPivot.rotation.x = -1.42;
-      this.leftArmPivot.rotation.x = -0.58;
-      this.rightArmPivot.rotation.x = -0.58;
-      this.rightArmPivot.rotation.z = 0;
-      this.thrusterMat.emissiveIntensity = 0.3;
+    if (this.seated || this.sitBlend > 0.01) {
+      const sb = this.sitBlend;
+      const hipDrop = this.archetype === 'titan' ? -0.24 : -0.22;
+      const armRest = this.archetype === 'titan' ? -0.64 : -0.58;
+      this.bodyPivot.position.y = hipDrop * sb + (motionPaused ? 0 : Math.sin(this.idleClock * 1.8) * 0.008 * sb);
+      this.bodyPivot.rotation.set(0.04 * sb, 0, 0);
+      this.leftLegPivot.rotation.x = -1.42 * sb;
+      this.rightLegPivot.rotation.x = -1.42 * sb;
+      this.leftArmPivot.rotation.x = armRest * sb;
+      this.rightArmPivot.rotation.x = armRest * sb;
+      this.leftArmPivot.rotation.z = -0.08 * sb;
+      this.rightArmPivot.rotation.z = 0.08 * sb;
+      this.headGroup.rotation.x = motionPaused ? -0.04 * sb : (-0.04 + Math.sin(this.idleClock * 1.1) * 0.035) * sb;
+      this.headGroup.rotation.y = motionPaused ? 0 : Math.sin(this.idleClock * 0.6) * 0.08 * sb;
+      this.thrusterMat.emissiveIntensity = 0.3 + (1 - sb) * 0.25;
       if (!motionPaused) {
         this.idleClock += dt;
-        this.animateAccessories(dt, 0.4, false);
+        this.animateAccessories(dt, 0.32 + (1 - sb) * 0.4, false, sb);
       }
-      return;
+      if (this.seated || sb > 0.05) {
+        return;
+      }
     }
 
     let waveZ = 0;
@@ -679,7 +697,7 @@ export class ExplorerCharacter {
     }
   }
 
-  private animateAccessories(dt: number, rateMult: number, excited: boolean) {
+  private animateAccessories(dt: number, rateMult: number, excited: boolean, sitBlend = 0) {
     for (const p of this.spinYParts) {
       p.rotation.y += dt * 1.9 * rateMult;
     }
@@ -687,13 +705,16 @@ export class ExplorerCharacter {
       p.rotation.z -= dt * 1.5 * rateMult;
     }
     if (this.orbitOrbs.length === 2) {
-      this.orbitOrbs[0].position.y = 1.46 + Math.sin(this.idleClock * 3.1 * rateMult) * 0.09;
-      this.orbitOrbs[1].position.y = 1.46 + Math.cos(this.idleClock * 3.1 * rateMult) * 0.09;
+      const orbBaseY = 1.46 - sitBlend * 0.18;
+      this.orbitOrbs[0].position.y = orbBaseY + Math.sin(this.idleClock * 3.1 * rateMult) * 0.09;
+      this.orbitOrbs[1].position.y = orbBaseY + Math.cos(this.idleClock * 3.1 * rateMult) * 0.09;
     }
     for (let i = 0; i < this.tailSegments.length; i++) {
       const seg = this.tailSegments[i];
-      seg.rotation.y = Math.sin(this.idleClock * (excited ? 6.2 : 3.2) - i * 0.65) * 0.24;
-      seg.rotation.x = 0.08 + Math.cos(this.idleClock * 2.8 - i * 0.5) * 0.07;
+      // Curl tail neatly aside when seated so it stays visible beside the chair
+      const seatedCurl = sitBlend * (i === 0 ? 0.48 : 0.24);
+      seg.rotation.y = seatedCurl + Math.sin(this.idleClock * (excited ? 6.2 : 3.2) - i * 0.65) * 0.24 * (1 - sitBlend * 0.45);
+      seg.rotation.x = 0.08 + sitBlend * 0.12 + Math.cos(this.idleClock * 2.8 - i * 0.5) * 0.07;
     }
     for (let i = 0; i < this.earPivots.length; i++) {
       const ear = this.earPivots[i];
