@@ -1,6 +1,6 @@
 import type { ArcadeRegistrationInput, ArcadeSlotConfig, LocalizedText } from './types';
 
-const STORAGE_KEY = 'chronos2046_arcade_slots_v3';
+const STORAGE_KEY = 'chronos2046_arcade_slots_v4';
 export const ARCADE_UPDATED_EVENT = 'chronos:arcade_updated';
 
 export const ARCADE_DEFAULT_SLOTS: ArcadeSlotConfig[] = [
@@ -51,24 +51,24 @@ export const ARCADE_DEFAULT_SLOTS: ArcadeSlotConfig[] = [
   {
     slot: 3,
     slug: 'arcade-3',
-    status: 'unconfigured',
+    status: 'online',
     title: {
-      fr: 'Borne Atari #3',
-      en: 'Atari Cabinet #3',
-      ar: 'جهاز أتاري #3',
+      fr: 'Le Musée Mystique — Génie Citron 3D',
+      en: 'The Mystic Museum — 3D Lemon Genie',
+      ar: 'المتحف الغامض — جني الليمون ثلاثي الأبعاد',
     },
     subtitle: {
-      fr: 'Jeu Vercel #3 — Prêt à connecter',
-      en: 'Vercel Game #3 — Ready to link',
-      ar: 'لعبة Vercel #3 — جاهزة للربط',
+      fr: "Explorez la rotonde 3D et survivez à l'interrogatoire de Turing du Seigneur Citron.",
+      en: "Explore the 3D rotunda and survive Lord Lemon's Turing interrogation.",
+      ar: 'استكشف القاعة ثلاثية الأبعاد واجتز استجواب تورينغ مع سيد الليمون.',
     },
-    sponsor: 'Atari Slot 3',
-    accentColor: '#7C9EFF',
+    sponsor: "Team Chronos — Nuit de l'Info 2026",
+    accentColor: '#FFE866',
     icon: 'bolt',
-    controlsHint: 'WASD / Arrows + Space',
-    vercelUrl: null,
+    controlsHint: 'WASD / Arrows + Space + E (Talk)',
+    vercelUrl: 'https://museum-genie.vercel.app',
     entryPath: '/',
-    updatedAt: 0,
+    updatedAt: 1,
   },
   {
     slot: 4,
