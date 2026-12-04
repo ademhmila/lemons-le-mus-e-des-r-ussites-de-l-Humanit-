@@ -138,8 +138,9 @@ mine/
         │   ├── M3Dialog.tsx            # Native <dialog> modal via showModal() + light-dismiss
         │   ├── M3Icon.tsx              # Local Apache 2.0 Material Symbols SVG registry
         │   ├── M3Navigation.tsx        # Collapsible sticky Rail (>=600px) + Menu FAB & Swipeable <dialog> Drawer
-        │   ├── M3SettingsSheet.tsx     # Unified Settings Side/Bottom Sheet (Language, Sound, Display, A11y, Controls)
-        │   └── M3SideSheet.tsx         # Responsive Side Sheet (desktop/tablet) / Bottom Sheet (mobile)
+        │   ├── M3SettingsSheet.tsx     # Unified Settings Side/Bottom Sheet (Language, Sound, Display, Era Slider, A11y, Controls)
+        │   ├── M3SideSheet.tsx         # Responsive Side Sheet (desktop/tablet) / Bottom Sheet (mobile)
+        │   └── useNativeDialog.ts      # Shared <dialog> modal lifecycle, scroll reset & light-dismiss hook
         └── museum/
             ├── AgenticCommandCenter.tsx # Giant TV 2046 Agentic AI, Markets, Quantum & VR School UI
             ├── DesktopHintsHUD.tsx     # Minimal [E] interact pill + optional keyboard shortcuts hint bar

@@ -186,8 +186,39 @@ function handleMessage(room, socket, rawText) {
   }
 
   if (type === 'ephemeral' && msg.exhibit && typeof msg.exhibit === 'object') {
-    room.ephemeralExhibits = [msg.exhibit, ...room.ephemeralExhibits].slice(0, MAX_EPHEMERAL);
-    broadcast(room, { type: 'ephemeral_added', exhibit: msg.exhibit, byPlayerName: current.name }, socket);
+    const raw = msg.exhibit;
+    const id = typeof raw.id === 'string' ? raw.id.trim().slice(0, 64) : '';
+    if (!id) return;
+    const pos = Array.isArray(raw.position) ? raw.position : [-11.3, 0, 5.5];
+    const safeLoc = (f) => {
+      const o = f && typeof f === 'object' ? f : {};
+      const fr = typeof o.fr === 'string' ? o.fr.trim().slice(0, 340) : 'Invention 2046';
+      return {
+        fr: fr || 'Invention 2046',
+        en: typeof o.en === 'string' && o.en.trim() ? o.en.trim().slice(0, 340) : fr,
+        ar: typeof o.ar === 'string' && o.ar.trim() ? o.ar.trim().slice(0, 340) : fr,
+      };
+    };
+    const cleanExhibit = {
+      id,
+      year: Math.max(2027, Math.min(2046, Math.round(Number.isFinite(raw.year) ? raw.year : 2035))),
+      era: 'ephemeral',
+      hallId: raw.hallId === 'climate' || raw.hallId === 'health' || raw.hallId === 'insolite' ? raw.hallId : 'tech',
+      sculptureType: 'hologram',
+      position: [
+        Number.isFinite(pos[0]) ? Math.max(-60, Math.min(60, pos[0])) : -11.3,
+        0,
+        Number.isFinite(pos[2]) ? Math.max(-60, Math.min(60, pos[2])) : 5.5,
+      ],
+      accentColor: typeof raw.accentColor === 'string' ? raw.accentColor.slice(0, 16) : '#53DBC9',
+      author: typeof raw.author === 'string' && raw.author.trim() ? raw.author.trim().slice(0, 48) : current.name,
+      title: safeLoc(raw.title),
+      tagline: safeLoc(raw.tagline),
+      story: safeLoc(raw.story),
+      impact: safeLoc(raw.impact),
+    };
+    room.ephemeralExhibits = [cleanExhibit, ...room.ephemeralExhibits].slice(0, MAX_EPHEMERAL);
+    broadcast(room, { type: 'ephemeral_added', exhibit: cleanExhibit, byPlayerName: current.name }, socket);
     return;
   }
 

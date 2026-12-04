@@ -47,6 +47,7 @@ export class SquadClient {
   private flushTimerId: number | null = null;
   private heartbeatTimerId: number | null = null;
   private connectTimeoutId: number | null = null;
+  private reconnectTimerId: number | null = null;
   private closedExplicitly = false;
 
   constructor(handlers: SquadClientHandlers) {
@@ -137,6 +138,14 @@ export class SquadClient {
         } else if (!this.closedExplicitly && this.mode === 'cloudflare-ws') {
           this.stopHeartbeat();
           this.setMode('disconnected');
+          if (this.reconnectTimerId === null && this.roomCode && this.localPlayer && typeof window !== 'undefined') {
+            this.reconnectTimerId = window.setTimeout(() => {
+              this.reconnectTimerId = null;
+              if (!this.closedExplicitly && this.roomCode && this.localPlayer) {
+                this.connect(this.roomCode, this.localPlayer);
+              }
+            }, 2500);
+          }
         }
       });
     } catch {
@@ -206,6 +215,10 @@ export class SquadClient {
   public disconnect() {
     this.closedExplicitly = true;
     this.stopHeartbeat();
+    if (this.reconnectTimerId !== null) {
+      clearTimeout(this.reconnectTimerId);
+      this.reconnectTimerId = null;
+    }
     if (this.connectTimeoutId !== null) {
       clearTimeout(this.connectTimeoutId);
       this.connectTimeoutId = null;
@@ -243,17 +256,21 @@ export class SquadClient {
     this.setMode('disconnected');
   }
 
+  private poseKey(pose: SquadPlayerState): string {
+    return `${pose.x.toFixed(2)},${pose.y.toFixed(2)},${pose.z.toFixed(2)},${pose.yaw.toFixed(2)},${pose.sprint ? 1 : 0},${pose.airborne ? 1 : 0},${pose.seated ? 1 : 0},${pose.zone},${pose.activeDefi ?? ''},${pose.viewMode},${pose.name},${pose.color},${pose.archetype},${pose.locale}`;
+  }
+
   public sendMove(pose: SquadPlayerState) {
     this.localPlayer = pose;
     if (this.mode === 'disconnected' || this.mode === 'connecting') return;
 
-    const key = `${pose.x.toFixed(2)},${pose.y.toFixed(2)},${pose.z.toFixed(2)},${pose.yaw.toFixed(2)},${pose.sprint ? 1 : 0},${pose.airborne ? 1 : 0},${pose.seated ? 1 : 0},${pose.zone},${pose.activeDefi ?? ''},${pose.viewMode},${pose.name},${pose.color}`;
+    const key = this.poseKey(pose);
     if (key === this.lastPoseKey) return;
 
     const now = performance.now();
     const elapsed = now - this.lastMoveSentAt;
     if (elapsed < 85) {
-      // Queue trailing pose so stop / activeDefi:null / color changes are NEVER dropped
+      // Queue trailing pose so stop / activeDefi:null / archetype changes are NEVER dropped
       this.pendingMovePose = pose;
       if (this.flushTimerId === null && typeof window !== 'undefined') {
         this.flushTimerId = window.setTimeout(() => {
@@ -262,7 +279,7 @@ export class SquadClient {
             const toFlush = this.pendingMovePose;
             this.pendingMovePose = null;
             this.lastMoveSentAt = performance.now();
-            this.lastPoseKey = `${toFlush.x.toFixed(2)},${toFlush.y.toFixed(2)},${toFlush.z.toFixed(2)},${toFlush.yaw.toFixed(2)},${toFlush.sprint ? 1 : 0},${toFlush.airborne ? 1 : 0},${toFlush.seated ? 1 : 0},${toFlush.zone},${toFlush.activeDefi ?? ''},${toFlush.viewMode},${toFlush.name},${toFlush.color}`;
+            this.lastPoseKey = this.poseKey(toFlush);
             this.dispatchPose(toFlush);
           }
         }, 90 - elapsed);

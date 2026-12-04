@@ -268,8 +268,8 @@ export class ChronosSquadRoom extends DurableObject<Env> {
           kind: safeStr(ping.kind, 32, 'come_here'),
           hallId: typeof ping.hallId === 'string' ? safeStr(ping.hallId, 24) : undefined,
           portalSlug: typeof ping.portalSlug === 'string' ? safeStr(ping.portalSlug, 32) : undefined,
-          x: clampNum(ping.x, -28, 28, current.x),
-          z: clampNum(ping.z, -28, 28, current.z),
+          x: clampNum(ping.x, -60, 60, current.x),
+          z: clampNum(ping.z, -60, 60, current.z),
           timestamp: Date.now(),
         },
       });
@@ -301,10 +301,44 @@ export class ChronosSquadRoom extends DurableObject<Env> {
     }
 
     if (type === 'ephemeral' && msg.exhibit && typeof msg.exhibit === 'object') {
+      const raw = msg.exhibit as Record<string, unknown>;
+      const id = safeStr(raw.id, 64);
+      if (!id) return;
+      const pos = Array.isArray(raw.position) ? raw.position : [0, 0, 0];
+      const safeLocalized = (field: unknown) => {
+        const obj = (field && typeof field === 'object' ? field : {}) as Record<string, unknown>;
+        const fr = safeStr(obj.fr, 340, safeStr(obj.en, 340, 'Invention 2046'));
+        return {
+          fr,
+          en: safeStr(obj.en, 340, fr),
+          ar: safeStr(obj.ar, 340, fr),
+        };
+      };
+      const cleanExhibit = {
+        id,
+        year: Math.round(clampNum(raw.year, 2027, 2046, 2035)),
+        era: 'ephemeral' as const,
+        hallId:
+          raw.hallId === 'climate' || raw.hallId === 'health' || raw.hallId === 'insolite'
+            ? raw.hallId
+            : ('tech' as const),
+        sculptureType: 'hologram' as const,
+        position: [
+          clampNum(pos[0], -60, 60, -11.3),
+          0,
+          clampNum(pos[2], -60, 60, 5.5),
+        ] as [number, number, number],
+        accentColor: safeStr(raw.accentColor, 16, '#53DBC9'),
+        author: safeStr(raw.author, 48, current.name),
+        title: safeLocalized(raw.title),
+        tagline: safeLocalized(raw.tagline),
+        story: safeLocalized(raw.story),
+        impact: safeLocalized(raw.impact),
+      };
       const roomData = await this.getRoomData();
-      roomData.ephemeralExhibits = [msg.exhibit, ...roomData.ephemeralExhibits].slice(0, MAX_EPHEMERAL);
+      roomData.ephemeralExhibits = [cleanExhibit, ...roomData.ephemeralExhibits].slice(0, MAX_EPHEMERAL);
       await this.saveRoomData(roomData);
-      this.broadcast({ type: 'ephemeral_added', exhibit: msg.exhibit, byPlayerName: current.name }, ws);
+      this.broadcast({ type: 'ephemeral_added', exhibit: cleanExhibit, byPlayerName: current.name }, ws);
       return;
     }
 
