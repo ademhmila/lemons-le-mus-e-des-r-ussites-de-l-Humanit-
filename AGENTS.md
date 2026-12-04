@@ -26,7 +26,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 * **Subject (`Sujet 2026`):** *CHRONOS 2046 — Le Musée des Réussites de l'Humanité (`2006–2046`)*. Visitors experience a time-jump (`2026 → 2046 → 2026`) and explore a 3D museum to restore fading future memories, take a guided tour (`MÉMO-20`), submit new achievements to the live 3D `Exposition Éphémère`, and access 5 challenge portals.
 * **Mandatory Rules:**
   * **Open-Source License:** Project is licensed under **MIT** (`LICENSE` at repository root).
-  * **100% Free-to-Use Assets:** All 3D models, sculptures, floor tiles, compass decals, and hall/portal signs are procedurally generated via `Three.js` / HTML5 Canvas. Icons use inline Material Symbols (Apache 2.0) and fonts load via `next/font/google` (SIL OFL 1.1). Never commit copyrighted third-party binaries or proprietary assets.
+  * **100% Free-to-Use Assets:** Procedural geometry, textures, signage, and audio run via `Three.js`, HTML5 Canvas, and Web Audio API; curated hero exhibits add verified **Public Domain (NASA)** & **CC0 1.0 Universal** `.glb` models under `public/models/` (decoded offline via **Apache 2.0** Google Draco WASM under `public/draco/`) and are credited with full sources on `/[locale]/credits`. Icons use inline Material Symbols (Apache 2.0) and fonts load via `next/font/google` (SIL OFL 1.1). Never commit unverified or non-commercial (`CC-BY-NC`) assets.
   * **Accessibility (`ouvert à toutes et tous`):** Dual **3D WebGL** ↔ **2D Accessible Gallery** mode, trilingual **FR / EN / AR (RTL/LTR)**, WCAG AAA high-contrast theme, font scaling (`100% / 115% / 130%`), dyslexia spacing, and ambient motion pause.
 
 ---
@@ -68,7 +68,9 @@ mine/
 │   └── dev-with-ws.mjs                 # Concurrent Next.js dev + :3001 WebSocket relay launcher
 ├── public/
 │   ├── _headers                        # Immutable cache headers for /_next/static/*
-│   └── manifest.webmanifest            # PWA installability metadata
+│   ├── manifest.webmanifest            # PWA installability metadata
+│   ├── draco/                          # Self-hosted Apache 2.0 Google Draco glTF WASM decoder
+│   └── models/                         # Verified Public Domain / CC0 1.0 .glb models (JWST, Apollo, etc.)
 └── src/
     ├── app/
     │   ├── globals.css                 # Tailwind v4 + M3 tokens/typography/components imports
@@ -104,16 +106,16 @@ mine/
     │   ├── _template/                  # Copy-paste blueprint for new défis
     │   └── defi-1/ .. defi-5/          # 5 pre-wired portal slots
     ├── engine/                         # === ANTI-DISTORTION THREE.JS 3D ENGINE ===
-    │   ├── types.ts                    # QualityTier, ThemeMode, InteractableTarget, EngineCallbacks
-    │   ├── SoundEngine.ts              # 100% procedural Web Audio API soundscape
+    │   ├── types.ts                    # QualityTier, DoorControlMode, InteractableTarget, EngineCallbacks
+    │   ├── SoundEngine.ts              # 100% procedural Web Audio API soundscape (incl. door chime)
     │   ├── AgenticLifeSimulator.ts     # Utility-based autonomous Agentic AI & market/family sim
     │   ├── ProceduralMaterials.ts      # Procedural floor, 4:1 signage, & 2:1 Giant TV textures
-    │   ├── ExplorerCharacter.ts        # 4 grounded (y=0) 3D explorer archetypes + custom suit & animations
-    │   ├── RemoteSquadManager.ts       # 60 FPS remote avatar/archetype interpolation + 3D Tactical Beacons
+    │   ├── ExplorerCharacter.ts        # 4 grounded (y=0) 3D explorer archetypes + door push/wave anims
+    │   ├── RemoteSquadManager.ts       # 60 FPS remote avatar/archetype + door emote sync & Beacons
     │   ├── InputController.ts          # WASD + AZERTY ZQSD + Arrows + Space + Wheel zoom + 1-5 + Touch
-    │   ├── CameraRig.ts                # 3rd-person orbit + wheel zoom + sprint FOV + anti-wall clamp
-    │   ├── MuseumBuilder.ts            # Rotunda dome lattice, 4 Halls, holo-plinths, spinning exhibits & TV
-    │   └── MuseumEngine.ts             # Velocity inertia, gravity jump, sliding collision, remote sync, PNG
+    │   ├── CameraRig.ts                # 3rd-person orbit + wheel zoom (3.2–10.5) + sprint FOV + clamp
+    │   ├── MuseumBuilder.ts            # 18.6m Rotunda, 4 Pavilion Halls, sliding doors & GLB/Draco loader
+    │   └── MuseumEngine.ts             # Velocity inertia, gravity jump, sliding collision, door mode, PNG
     ├── multiplayer/
     │   ├── types.ts                    # CharacterArchetype, SquadPlayerState, TacticalPing, SquadDefiBridge
     │   ├── SquadClient.ts              # Cloudflare WS (/api/ws) + :3001 Dev Relay + BroadcastChannel fallback
@@ -163,8 +165,9 @@ mine/
 1. **Strict 4:1 Signage Ratio:** Canvas signs in `ProceduralMaterials.ts` are `1024×256` and MUST map only to `PlaneGeometry(w, w / 4)` (`4.0×1.0`, `2.6×0.65`, `2.8×0.7`). Never stretch text planes.
 2. **Aspect Ratio & Responsive FOV:** `MuseumEngine.handleResize()` runs via `ResizeObserver`, sets `camera.aspect = width / height`, adjusts `fov` on narrow portrait screens (`aspect < 0.85 ? 58 : 48`), and calls `renderer.setSize(width, height, false)`.
 3. **Grounded Characters & 4 Archetypes (`y = 0`):** All 4 archetypes (`chrono`, `nova`, `titan`, `echo`) in `ExplorerCharacter` rest boot bottoms strictly at local `y = 0.00`, with contact shadow at `y = 0.018` and `+Z` forward orientation (no `rotateY` on `SphereGeometry`). Switching archetypes disposes prior `bodyDisposables` cleanly.
-4. **Zero Z-Fighting & Walkable Clamping:** Keep floor decals at `y >= 0.015`. Maintain `MuseumBuilder.clampPlayerPosition()` and `clampCameraPosition()` aligned with the Rotunda (`r <= 10.4`) and 4 cardinal corridors (`|perp| <= 3.7`, `along ∈ [9.5, 26.5]`).
-5. **Throttled React Callbacks & GPU Cleanup:** Only fire `onPlayerMove` when delta exceeds thresholds; track every geometry/material/texture (including `createSculpture` primitives) in `disposables` and dispose everything inside `dispose()`.
+4. **Zero Z-Fighting & Walkable Clamping:** Keep floor decals at `y >= 0.015`. Maintain `MuseumBuilder.clampPlayerPosition()` (`r <= 16.8` Grand Rotunda, `|perp| <= 5.05`, `along ∈ [15.5, 45.0]` across the 4 Pavilion Halls) and `clampCameraPosition()` (`r <= 17.6`, `|perp| <= 5.35`, `along ∈ [15.0, 45.6]`).
+5. **Sliding Hall Doors & Open-Source `.glb` Bounds:** The 4 frosted-glass hall airlocks sit at `along = 17.8m` (`doorMode: 'auto' | 'button'`), block movement when `openProgress < 0.72`, and trigger `triggerDoorOpenAnim()` + Co-Op `'door'` emotes. `.glb` exhibits under `public/models/` decode offline via `DRACOLoader('/draco/')` and normalize scale to `1.48 / maxDim` with bottoms at `baseY = 1.86`.
+6. **Throttled React Callbacks & GPU Cleanup:** Only fire `onPlayerMove` when delta exceeds thresholds; track every geometry/material/texture (including loaded `.glb` meshes & procedural sculptures) in `disposables` and dispose everything inside `dispose()`.
 
 ### B. Next.js 16 & Dev/Prod Build Rules
 1. **NEVER set `trailingSlash: true` in `next.config.ts`:** In Next.js 16.5.0 dev mode, `trailingSlash: true` causes `/_next/hmr` WebSocket handshakes to fail with `HTTP 308`, stalling `debugChannel` and blocking React hydration (`hydrateRoot`).
