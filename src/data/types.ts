@@ -39,12 +39,22 @@ export interface RestorationPrompt {
   restoredInsight: LocalizedText;
 }
 
+export interface ExhibitModelCredit {
+  title: string;
+  author: string;
+  source: string;
+  sourceUrl: string;
+  license: string;
+}
+
 export interface ExhibitItem {
   id: string;
   year: number;
   era: 'archive' | 'future' | 'ephemeral';
   hallId: HallId;
   sculptureType: SculptureType;
+  modelUrl?: string;
+  modelCredit?: ExhibitModelCredit;
   position: [number, number, number];
   accentColor: string;
   author?: string;

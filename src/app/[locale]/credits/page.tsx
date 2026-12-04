@@ -2,18 +2,22 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getDictionary, isLocale } from '@/i18n';
+import { EXHIBITS } from '@/data/exhibits';
 import { LocaleSwitcher } from '@/components/common/LocaleSwitcher';
 
 const OPEN_STACK = [
   { name: 'Next.js 16', license: 'MIT', url: 'https://nextjs.org/' },
   { name: 'React 19', license: 'MIT', url: 'https://react.dev/' },
   { name: 'Three.js', license: 'MIT', url: 'https://threejs.org/' },
+  { name: 'Google Draco Decoder (gltf)', license: 'Apache 2.0', url: 'https://github.com/google/draco' },
   { name: 'Anime.js v4', license: 'MIT', url: 'https://animejs.com/' },
   { name: 'Tailwind CSS v4', license: 'MIT', url: 'https://tailwindcss.com/' },
-  { name: 'OpenNext Cloudflare', license: 'MIT', url: 'https://opennext.js.org/cloudflare' },
+  { name: 'Cloudflare Workers + DO', license: 'MIT App', url: 'https://workers.cloudflare.com/' },
   { name: 'Material Symbols & M3 Spec', license: 'Apache 2.0', url: 'https://m3.material.io/' },
   { name: 'Plus Jakarta Sans / Roboto / IBM Plex Sans Arabic', license: 'SIL OFL 1.1', url: 'https://fonts.google.com/' },
 ];
+
+const OPEN_3D_MODELS = EXHIBITS.flatMap((ex) => (ex.modelCredit ? [{ id: ex.id, ...ex.modelCredit }] : []));
 
 export default async function CreditsPage(props: {
   params: Promise<{ locale: string }>;
@@ -50,6 +54,47 @@ export default async function CreditsPage(props: {
         <section className="m3-surface-card p-6">
           <h2 className="m3-title-large m-0 mb-2">{dict.credits.assetsTitle}</h2>
           <p className="m3-body-large opacity-90 m-0">{dict.credits.assetsBody}</p>
+        </section>
+
+        <section className="m3-surface-card p-6">
+          <h2 className="m3-title-large m-0 mb-1.5">{dict.credits.modelsTitle}</h2>
+          <p className="m3-body-medium opacity-80 mt-0 mb-4">{dict.credits.modelsSubtitle}</p>
+          <ul className="flex flex-col gap-3 m-0 p-0 list-none">
+            {OPEN_3D_MODELS.map((m) => (
+              <li
+                key={m.id}
+                className="p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3"
+                style={{
+                  backgroundColor: 'var(--md-sys-color-surface-container-low)',
+                  border: '1px solid var(--md-sys-color-outline-variant)',
+                }}
+              >
+                <div className="min-w-0">
+                  <a
+                    href={m.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="m3-title-medium no-underline block"
+                    style={{ color: 'var(--md-sys-color-primary)' }}
+                  >
+                    {m.title}
+                  </a>
+                  <p className="m3-body-medium opacity-80 m-0">
+                    {m.author} • {m.source}
+                  </p>
+                </div>
+                <span
+                  className="px-3 py-1 rounded-full m3-label-medium shrink-0"
+                  style={{
+                    backgroundColor: 'var(--md-sys-color-tertiary-container)',
+                    color: 'var(--md-sys-color-on-tertiary-container)',
+                  }}
+                >
+                  {m.license}
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section className="m3-surface-card p-6">

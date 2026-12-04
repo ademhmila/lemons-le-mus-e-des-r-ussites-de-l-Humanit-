@@ -1,14 +1,14 @@
 import type { ExhibitItem } from './types';
 
 export const EXHIBITS: ExhibitItem[] = [
-  // ================= NORTH HALL: CLIMAT, ENERGIE & ESPACE (z: -14.2..-25.0) =================
+  // ================= NORTH HALL: CLIMAT, ENERGIE & ESPACE (z: -23.5..-41.5) =================
   {
     id: 'solar-leap-2010',
     year: 2010,
     era: 'archive',
     hallId: 'climate',
     sculptureType: 'turbine',
-    position: [-2.5, 0, -14.2],
+    position: [-3.8, 0, -23.5],
     accentColor: '#00BFA5',
     title: {
       fr: 'L’Effondrement du Coût Solaire',
@@ -37,7 +37,7 @@ export const EXHIBITS: ExhibitItem[] = [
     era: 'archive',
     hallId: 'climate',
     sculptureType: 'enzyme',
-    position: [2.5, 0, -17.8],
+    position: [3.8, 0, -29.5],
     accentColor: '#26D7AE',
     title: {
       fr: 'Enzymes Mangeuses de Plastique',
@@ -66,7 +66,15 @@ export const EXHIBITS: ExhibitItem[] = [
     era: 'future',
     hallId: 'climate',
     sculptureType: 'orbital-solar',
-    position: [-2.5, 0, -21.4],
+    modelUrl: '/models/solar-sail.glb',
+    modelCredit: {
+      title: 'Solar Sail Concept (3D Model)',
+      author: 'NASA 3D Resources',
+      source: 'nasa/NASA-3D-Resources (GitHub)',
+      sourceUrl: 'https://github.com/nasa/NASA-3D-Resources',
+      license: 'Public Domain (NASA)',
+    },
+    position: [-3.8, 0, -35.5],
     accentColor: '#00E5C4',
     title: {
       fr: 'Solaire Orbital & Fusion Nucléaire',
@@ -125,7 +133,15 @@ export const EXHIBITS: ExhibitItem[] = [
     era: 'future',
     hallId: 'climate',
     sculptureType: 'lunar-base',
-    position: [2.5, 0, -25.0],
+    modelUrl: '/models/apollo-lunar.glb',
+    modelCredit: {
+      title: 'Apollo Lunar Module (3D Model)',
+      author: 'NASA 3D Resources',
+      source: 'nasa/NASA-3D-Resources (GitHub)',
+      sourceUrl: 'https://github.com/nasa/NASA-3D-Resources',
+      license: 'Public Domain (NASA)',
+    },
+    position: [3.8, 0, -41.5],
     accentColor: '#4FD8C6',
     title: {
       fr: 'Économie Spatiale, Lune & Astéroïdes',
@@ -179,14 +195,14 @@ export const EXHIBITS: ExhibitItem[] = [
     },
   },
 
-  // ================= EAST HALL: SANTE & BIOTECH 2046 (x: 14.2..25.0) =================
+  // ================= EAST HALL: SANTE & BIOTECH 2046 (x: 23.5..41.5) =================
   {
     id: 'crispr-2012',
     year: 2012,
     era: 'archive',
     hallId: 'health',
     sculptureType: 'dna',
-    position: [14.2, 0, -2.5],
+    position: [23.5, 0, -3.8],
     accentColor: '#FF6B9D',
     title: {
       fr: 'CRISPR-Cas9 : Les Ciseaux du Vivant',
@@ -215,7 +231,7 @@ export const EXHIBITS: ExhibitItem[] = [
     era: 'archive',
     hallId: 'health',
     sculptureType: 'mrna',
-    position: [17.8, 0, 2.5],
+    position: [29.5, 0, 3.8],
     accentColor: '#FF85B3',
     title: {
       fr: 'La Révolution de l’ARN Messager',
@@ -244,7 +260,7 @@ export const EXHIBITS: ExhibitItem[] = [
     era: 'future',
     hallId: 'health',
     sculptureType: 'dna',
-    position: [21.4, 0, -2.5],
+    position: [35.5, 0, -3.8],
     accentColor: '#FF9EC3',
     title: {
       fr: 'Médecine Personnalisée & Édition ADN',
@@ -303,7 +319,15 @@ export const EXHIBITS: ExhibitItem[] = [
     era: 'future',
     hallId: 'health',
     sculptureType: 'bci',
-    position: [25.0, 0, 2.5],
+    modelUrl: '/models/iridescence-suzanne.glb',
+    modelCredit: {
+      title: 'Iridescence Suzanne (PBR Iridescent Mesh)',
+      author: 'Mathias Kanzler & Pascal Schoen (UX3D)',
+      source: 'KhronosGroup/glTF-Sample-Assets (GitHub)',
+      sourceUrl: 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/IridescenceSuzanne',
+      license: 'CC0 1.0 Universal',
+    },
+    position: [41.5, 0, 3.8],
     accentColor: '#FFB3D1',
     title: {
       fr: 'Interfaces Cerveau-Ordinateur (BCI)',
@@ -357,14 +381,22 @@ export const EXHIBITS: ExhibitItem[] = [
     },
   },
 
-  // ================= SOUTH HALL: IA AGENTIQUE, QUANTIQUE & SALON TV 3D (z: 14.2..20.6) =================
+  // ================= SOUTH HALL: IA AGENTIQUE, QUANTIQUE & SALON TV 3D (z: 23.2..46.2) =================
   {
     id: 'jwst-2022',
     year: 2022,
     era: 'archive',
     hallId: 'tech',
     sculptureType: 'telescope',
-    position: [-2.5, 0, 14.2],
+    modelUrl: '/models/jwst.glb',
+    modelCredit: {
+      title: 'James Webb Space Telescope (B) (3D Model)',
+      author: 'NASA Goddard Space Flight Center',
+      source: 'nasa/NASA-3D-Resources (GitHub)',
+      sourceUrl: 'https://github.com/nasa/NASA-3D-Resources',
+      license: 'Public Domain (NASA)',
+    },
+    position: [-3.8, 0, 23.2],
     accentColor: '#5C9EFF',
     title: {
       fr: 'Télescope Spatial James-Webb',
@@ -393,7 +425,7 @@ export const EXHIBITS: ExhibitItem[] = [
     era: 'future',
     hallId: 'tech',
     sculptureType: 'agentic',
-    position: [2.5, 0, 17.4],
+    position: [3.8, 0, 29.2],
     accentColor: '#7FB2FF',
     title: {
       fr: 'IA Agentique : Votre Agent Personnel Autonome',
@@ -452,7 +484,7 @@ export const EXHIBITS: ExhibitItem[] = [
     era: 'future',
     hallId: 'tech',
     sculptureType: 'quantum',
-    position: [-2.5, 0, 20.6],
+    position: [-3.8, 0, 35.2],
     accentColor: '#9AC5FF',
     title: {
       fr: 'Informatique Quantique Pratique (2045–2046)',
@@ -506,14 +538,14 @@ export const EXHIBITS: ExhibitItem[] = [
     },
   },
 
-  // ================= WEST HALL: EDUCATION VR, ROBOTIQUE & 20 ANS N2I (x: -14.2..-25.0) =================
+  // ================= WEST HALL: EDUCATION VR, ROBOTIQUE & 20 ANS N2I (x: -23.5..-41.5) =================
   {
     id: 'n2i-20years-2006',
     year: 2006,
     era: 'archive',
     hallId: 'insolite',
     sculptureType: 'n2i-moon',
-    position: [-14.2, 0, 2.5],
+    position: [-23.5, 0, 3.8],
     accentColor: '#F9AB00',
     title: {
       fr: '20 Ans de Nuit de l’Info (2006–2026)',
@@ -542,7 +574,7 @@ export const EXHIBITS: ExhibitItem[] = [
     era: 'archive',
     hallId: 'insolite',
     sculptureType: 'bulb',
-    position: [-17.8, 0, -2.5],
+    position: [-29.5, 0, -3.8],
     accentColor: '#FFC233',
     title: {
       fr: 'Concours Lépine & Hasards Heureux',
@@ -571,7 +603,7 @@ export const EXHIBITS: ExhibitItem[] = [
     era: 'future',
     hallId: 'insolite',
     sculptureType: 'vr-edu',
-    position: [-21.4, 0, 2.5],
+    position: [-35.5, 0, 3.8],
     accentColor: '#FFD56B',
     title: {
       fr: 'Éducation par Simulation VR/AR & Tuteurs IA',
@@ -630,7 +662,15 @@ export const EXHIBITS: ExhibitItem[] = [
     era: 'future',
     hallId: 'insolite',
     sculptureType: 'humanoid',
-    position: [-25.0, 0, -2.5],
+    modelUrl: '/models/robot-expressive.glb',
+    modelCredit: {
+      title: 'RobotExpressive (Animated Rigged 3D Robot)',
+      author: 'Tomás Laulhé (Quaternius) & Don McCurdy',
+      source: 'mrdoob/three.js examples (GitHub)',
+      sourceUrl: 'https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/RobotExpressive',
+      license: 'CC0 1.0 Universal',
+    },
+    position: [-41.5, 0, -3.8],
     accentColor: '#FFE08A',
     title: {
       fr: 'Robots Humanoïdes Physiques (2043)',
@@ -693,7 +733,7 @@ export const SEED_EPHEMERAL_EXHIBIT: ExhibitItem = {
   era: 'ephemeral',
   hallId: 'insolite',
   sculptureType: 'hologram',
-  position: [-7.0, 0, 7.0],
+  position: [-8.8, 0, 8.8],
   accentColor: '#C084FC',
   author: 'Équipe Nuitudiants 2026',
   title: {
